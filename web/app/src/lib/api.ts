@@ -12,7 +12,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 	return res.json();
 }
 
-export function listJobs(params: ListJobsParams = {}): Promise<ListJobsResult> {
+export function listJobs(params: ListJobsParams = {}, fetchFn = fetch): Promise<ListJobsResult> {
 	const q = new URLSearchParams();
 	for (const [k, v] of Object.entries(params)) {
 		if (v !== undefined && v !== '') q.set(k, String(v));
@@ -25,10 +25,7 @@ export function getJob(id: number): Promise<Job> {
 	return request<Job>(`/jobs/${id}`);
 }
 
-export function updateJob(
-	id: number,
-	patch: { status?: Job['status']; notes?: string }
-): Promise<Job> {
+export function updateJob(id: number, patch: { status?: Job['status']; notes?: string }): Promise<Job> {
 	return request<Job>(`/jobs/${id}`, {
 		method: 'PATCH',
 		headers: { 'Content-Type': 'application/json' },

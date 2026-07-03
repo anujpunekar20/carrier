@@ -36,7 +36,7 @@ func TestWeWorkRemotely_Scrape(t *testing.T) {
 
 	t.Run("empty page returns empty slice", func(t *testing.T) {
 		ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			w.Write([]byte(`<html><body><section class="jobs"><ul></ul></section></body></html>`)) //nolint:errcheck
+			w.Write([]byte(`<html><body><section class="jobs"><ul></ul></section></body></html>`))
 		}))
 		defer ts.Close()
 

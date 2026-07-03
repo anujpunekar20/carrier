@@ -41,29 +41,13 @@ linters:
       require-explanation: false
       allow-unused: false
 
-issues:
-  exclude-rules:
+  exclusions:
     # Generated ent code — skip all linting
-    - path: internal/ent/
-      linters:
-        - errcheck
-        - govet
-        - staticcheck
-        - unused
-        - revive
-        - ineffassign
-        - unconvert
-        - gocritic
-        - misspell
-        - noctx
-        - durationcheck
-        - nilerr
-        - errorlint
-        - nolintlint
-        - thelper
-        - prealloc
-        - forcetypeassert
-    # Test files: allow unchecked errors
-    - path: _test\.go
-      linters:
-        - errcheck
+    paths:
+      - internal/ent/
+    rules:
+      # Test files: allow unchecked errors
+      - path: _test\.go
+        linters:
+          - errcheck
+

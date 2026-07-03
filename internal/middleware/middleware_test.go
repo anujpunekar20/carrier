@@ -26,7 +26,7 @@ func TestErrorHandler(t *testing.T) {
 
 		resp, err := app.Test(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/teapot", nil))
 		attest.Ok(t, err)
-		defer resp.Body.Close() //nolint:errcheck
+		defer resp.Body.Close()
 		attest.Equal(t, resp.StatusCode, http.StatusTeapot)
 		attest.Equal(t, resp.Header.Get("Content-Type"), "application/json; charset=utf-8")
 	})
@@ -39,7 +39,7 @@ func TestErrorHandler(t *testing.T) {
 
 		resp, err := app.Test(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/boom", nil))
 		attest.Ok(t, err)
-		defer resp.Body.Close() //nolint:errcheck
+		defer resp.Body.Close()
 		attest.Equal(t, resp.StatusCode, http.StatusInternalServerError)
 	})
 }
@@ -52,7 +52,7 @@ func TestRecoverMiddleware(t *testing.T) {
 
 	resp, err := app.Test(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/panic", nil))
 	attest.Ok(t, err)
-	defer resp.Body.Close() //nolint:errcheck
+	defer resp.Body.Close()
 	attest.Equal(t, resp.StatusCode, http.StatusInternalServerError)
 }
 
@@ -66,7 +66,7 @@ func TestCORSMiddleware(t *testing.T) {
 	req.Header.Set("Origin", "http://localhost:5173")
 	resp, err := app.Test(req)
 	attest.Ok(t, err)
-	defer resp.Body.Close() //nolint:errcheck
+	defer resp.Body.Close()
 	attest.Equal(t, resp.StatusCode, http.StatusOK)
 	attest.Equal(t, resp.Header.Get("Access-Control-Allow-Origin"), "*")
 }

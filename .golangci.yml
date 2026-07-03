@@ -43,6 +43,8 @@ linters:
 
   exclusions:
     # Generated ent code — skip all linting
+    # web/app/node_modules — contains third-party Go files (e.g. flatted)
     paths:
       - internal/ent/
+      - web/
 

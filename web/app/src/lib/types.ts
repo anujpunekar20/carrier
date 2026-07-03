@@ -1,0 +1,32 @@
+export interface Job {
+	id: number;
+	title: string;
+	company: string;
+	url: string;
+	source: string;
+	scraped_at: string;
+	location?: string;
+	salary?: string;
+	employment_type?: string;
+	description?: string;
+	posted_on?: string;
+	status?: 'saved' | 'applied' | 'interview' | 'offer' | 'rejected';
+	notes?: string;
+}
+
+export interface ListJobsResult {
+	jobs: Job[];
+	total: number;
+	page: number;
+	limit: number;
+}
+
+export interface ListJobsParams {
+	q?: string;
+	company?: string;
+	location?: string;
+	employment_type?: string;
+	source?: string;
+	page?: number;
+	limit?: number;
+}

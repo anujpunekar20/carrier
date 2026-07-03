@@ -7,6 +7,20 @@ on:
       - main
 
 jobs:
+  fmt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/app/package-lock.json
+      - run: npm ci
+        working-directory: web/app
+      - run: npm run format:check
+        working-directory: web/app
+
   lint:
     runs-on: ubuntu-latest
     steps:
@@ -17,6 +31,15 @@ jobs:
       - uses: golangci/golangci-lint-action@v7
         with:
           version: v2.12.2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/app/package-lock.json
+      - run: npm ci
+        working-directory: web/app
+      - run: npm run lint
+        working-directory: web/app
 
   test:
     runs-on: ubuntu-latest

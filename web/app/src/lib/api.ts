@@ -2,8 +2,15 @@ import type { Job, ListJobsParams, ListJobsResult } from './types';
 
 const BASE = '/api/v1';
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-	const res = await fetch(`${BASE}${path}`, init);
+type Fetch = typeof fetch;
+
+async function request<T>(fetchFn: Fetch, path: string, init?: RequestInit): Promise<T> {
+	let res: Response;
+	try {
+		res = await fetchFn(`${BASE}${path}`, init);
+	} catch (e) {
+		throw new Error(`Network error: ${e instanceof Error ? e.message : String(e)}`, { cause: e });
+	}
 	if (!res.ok) {
 		const body = await res.json().catch(() => ({ error: res.statusText }));
 		throw new Error(body.error ?? res.statusText);
@@ -12,24 +19,27 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 	return res.json();
 }
 
-export function listJobs(params: ListJobsParams = {}): Promise<ListJobsResult> {
+export function listJobs(
+	params: ListJobsParams = {},
+	fetchFn: Fetch = fetch
+): Promise<ListJobsResult> {
 	const q = new URLSearchParams();
 	for (const [k, v] of Object.entries(params)) {
 		if (v !== undefined && v !== '') q.set(k, String(v));
 	}
 	const qs = q.toString();
-	return request<ListJobsResult>(`/jobs/list${qs ? `?${qs}` : ''}`, { signal: undefined });
+	return request<ListJobsResult>(fetchFn, `/jobs/list${qs ? `?${qs}` : ''}`);
 }
 
-export function getJob(id: number): Promise<Job> {
-	return request<Job>(`/jobs/${id}`);
+export function getJob(id: number, fetchFn: Fetch = fetch): Promise<Job> {
+	return request<Job>(fetchFn, `/jobs/${id}`);
 }
 
 export function updateJob(
 	id: number,
 	patch: { status?: Job['status']; notes?: string }
 ): Promise<Job> {
-	return request<Job>(`/jobs/${id}`, {
+	return request<Job>(fetch, `/jobs/${id}`, {
 		method: 'PATCH',
 		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify(patch)
@@ -37,5 +47,5 @@ export function updateJob(
 }
 
 export function deleteJob(id: number): Promise<void> {
-	return request<void>(`/jobs/${id}`, { method: 'DELETE' });
+	return request<void>(fetch, `/jobs/${id}`, { method: 'DELETE' });
 }

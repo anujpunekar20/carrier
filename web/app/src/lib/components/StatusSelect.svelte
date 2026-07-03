@@ -1,0 +1,38 @@
+<script lang="ts">
+	import type { Job } from '$lib/types';
+	import { updateJob } from '$lib/api';
+
+	let { job }: { job: Job } = $props();
+
+	let status = $state(job.status ?? 'saved');
+	let message = $state('');
+
+	async function handleChange() {
+		try {
+			await updateJob(job.id, { status });
+			message = 'Saved';
+		} catch {
+			message = 'Failed to save';
+		}
+		setTimeout(() => (message = ''), 2000);
+	}
+</script>
+
+<div class="flex items-center gap-3">
+	<label for="status" class="text-sm font-medium text-gray-700">Status</label>
+	<select
+		id="status"
+		bind:value={status}
+		onchange={handleChange}
+		class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm focus:border-blue-500 focus:outline-none"
+	>
+		<option value="saved">Saved</option>
+		<option value="applied">Applied</option>
+		<option value="interview">Interview</option>
+		<option value="offer">Offer</option>
+		<option value="rejected">Rejected</option>
+	</select>
+	{#if message}
+		<span class="text-xs text-gray-500">{message}</span>
+	{/if}
+</div>

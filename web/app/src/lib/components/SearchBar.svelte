@@ -1,0 +1,25 @@
+<script lang="ts">
+	let { value = '', onsubmit }: { value?: string; onsubmit: (q: string) => void } = $props();
+
+	let input = $state(value);
+
+	function handleSubmit(e: Event) {
+		e.preventDefault();
+		onsubmit(input);
+	}
+</script>
+
+<form onsubmit={handleSubmit} class="flex gap-2">
+	<input
+		type="search"
+		bind:value={input}
+		placeholder="Search jobs…"
+		class="w-full rounded-lg border border-gray-300 px-4 py-2 text-sm focus:border-blue-500 focus:outline-none"
+	/>
+	<button
+		type="submit"
+		class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+	>
+		Search
+	</button>
+</form>

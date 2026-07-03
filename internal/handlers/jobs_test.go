@@ -2,7 +2,6 @@ package handlers_test
 
 import (
 	"bytes"
-	"database/sql"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -10,14 +9,13 @@ import (
 	"testing"
 	"time"
 
-	entsql "entgo.io/ent/dialect/sql"
 	"github.com/anujpunekar20/carrier/internal/ent"
 	"github.com/anujpunekar20/carrier/internal/handlers"
 	"github.com/anujpunekar20/carrier/internal/routes"
 	"github.com/anujpunekar20/carrier/internal/services"
+	"github.com/anujpunekar20/carrier/internal/testutil"
 	"github.com/gofiber/fiber/v3"
 	"go.akshayshah.org/attest"
-	_ "modernc.org/sqlite"
 )
 
 // setup creates an isolated in-memory SQLite DB, wires the full stack, and
@@ -25,33 +23,7 @@ import (
 func setup(t *testing.T) (*fiber.App, *ent.Client) {
 	t.Helper()
 
-	// Open raw DB with modernc's "sqlite" driver, then tell ent to treat it
-	// as the "sqlite3" dialect via entsql.OpenDB.
-	// - Unique name per test gives each test an isolated in-memory DB.
-	// - MaxOpenConns(1) keeps a single connection so PRAGMA sticks.
-	// - PRAGMA foreign_keys = ON is required by ent's schema migrator.
-	dsn := fmt.Sprintf("file:%s?mode=memory&cache=shared", t.Name())
-	db, err := sql.Open("sqlite", dsn)
-	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
-	}
-	db.SetMaxOpenConns(1)
-	if _, err := db.Exec("PRAGMA foreign_keys = ON"); err != nil {
-		t.Fatalf("enable foreign_keys: %v", err)
-	}
-
-	drv := entsql.OpenDB("sqlite3", db)
-	client := ent.NewClient(ent.Driver(drv))
-
-	if err := client.Schema.Create(t.Context()); err != nil {
-		t.Fatalf("migrate schema: %v", err)
-	}
-
-	t.Cleanup(func() {
-		client.Close()
-		db.Close()
-	})
-
+	client := testutil.NewClient(t)
 	svc := services.NewJobService(client)
 	handler := handlers.NewJobHandler(svc)
 

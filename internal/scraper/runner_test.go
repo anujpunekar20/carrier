@@ -2,46 +2,21 @@ package scraper_test
 
 import (
 	"context"
-	"database/sql"
 	"errors"
-	"fmt"
 	"testing"
 
-	entsql "entgo.io/ent/dialect/sql"
 	"github.com/anujpunekar20/carrier/internal/ent"
 	"github.com/anujpunekar20/carrier/internal/ent/job"
 	"github.com/anujpunekar20/carrier/internal/scraper"
 	"github.com/anujpunekar20/carrier/internal/services"
+	"github.com/anujpunekar20/carrier/internal/testutil"
 	"go.akshayshah.org/attest"
-	_ "modernc.org/sqlite"
 )
 
 // setup creates an isolated in-memory SQLite DB and returns the ent client and JobService.
 func setup(t *testing.T) (*ent.Client, *services.JobService) {
 	t.Helper()
-
-	dsn := fmt.Sprintf("file:%s?mode=memory&cache=shared", t.Name())
-	db, err := sql.Open("sqlite", dsn)
-	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
-	}
-	db.SetMaxOpenConns(1)
-	if _, err := db.Exec("PRAGMA foreign_keys = ON"); err != nil {
-		t.Fatalf("enable foreign_keys: %v", err)
-	}
-
-	drv := entsql.OpenDB("sqlite3", db)
-	client := ent.NewClient(ent.Driver(drv))
-
-	if err := client.Schema.Create(t.Context()); err != nil {
-		t.Fatalf("migrate schema: %v", err)
-	}
-
-	t.Cleanup(func() {
-		client.Close()
-		db.Close()
-	})
-
+	client := testutil.NewClient(t)
 	return client, services.NewJobService(client)
 }
 

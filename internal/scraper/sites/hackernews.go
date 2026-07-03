@@ -19,8 +19,8 @@ const (
 )
 
 var (
-	hnStorySearchPath  = "/api/v1/search?query=Ask+HN%3A+Who+is+hiring%3F&tags=story&restrictSearchableAttributes=title"
-	hnCommentsPathFmt  = "/api/v1/search?tags=comment,story_%s&hitsPerPage=1000"
+	hnStorySearchPath = "/api/v1/search?query=Ask+HN%3A+Who+is+hiring%3F&tags=story&restrictSearchableAttributes=title"
+	hnCommentsPathFmt = "/api/v1/search?tags=comment,story_%s&hitsPerPage=1000"
 )
 
 // HackerNews scrapes the monthly "Ask HN: Who is hiring?" thread

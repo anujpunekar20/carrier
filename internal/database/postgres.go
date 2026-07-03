@@ -5,7 +5,7 @@ import (
 
 	"github.com/anujpunekar20/carrier/internal/config"
 	"github.com/anujpunekar20/carrier/internal/ent"
-	_ "github.com/lib/pq"
+	_ "github.com/lib/pq" // register postgres driver
 )
 
 func NewDB(cfg config.Config) (*ent.Client, error) {

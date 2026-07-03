@@ -1,0 +1,69 @@
+version: "2"
+
+linters:
+  enable:
+    - errcheck         # unchecked errors
+    - govet            # suspicious constructs
+    - staticcheck      # deep static analysis (includes gosimple)
+    - unused           # dead code
+    - revive           # opinionated style
+    - ineffassign      # assigned but never used
+    - unconvert        # unnecessary type conversions
+    # bodyclose excluded: exclude-rules don't suppress it reliably in v2 for test helpers;
+    # production HTTP closes are handled explicitly with //nolint:errcheck on defer Body.Close()
+    - gocritic         # broad quality: bugs, performance, style
+    - misspell         # typos in comments and strings
+    - noctx            # HTTP requests without context
+    - durationcheck    # time.Duration multiplication bugs
+    - nilerr           # returns nil when err is non-nil
+    - errorlint        # broken errors.Is/As wrapping
+    - nolintlint       # validates //nolint comments are well-formed
+    - thelper          # test helpers must call t.Helper()
+    - prealloc         # slice pre-allocation hints
+    - forcetypeassert  # unchecked type assertions that can panic
+
+  settings:
+    revive:
+      rules:
+        # Internal codebase — doc comments on every export is too noisy
+        - name: exported
+          disabled: true
+        - name: package-comments
+          disabled: true
+    gocritic:
+      enabled-tags:
+        - diagnostic
+        - performance
+      disabled-checks:
+        - appendAssign  # too noisy for idiomatic append patterns
+        - hugeParam     # would require API-breaking pointer changes to all service methods
+    nolintlint:
+      require-explanation: false
+      allow-unused: false
+
+issues:
+  exclude-rules:
+    # Generated ent code — skip all linting
+    - path: internal/ent/
+      linters:
+        - errcheck
+        - govet
+        - staticcheck
+        - unused
+        - revive
+        - ineffassign
+        - unconvert
+        - gocritic
+        - misspell
+        - noctx
+        - durationcheck
+        - nilerr
+        - errorlint
+        - nolintlint
+        - thelper
+        - prealloc
+        - forcetypeassert
+    # Test files: allow unchecked errors
+    - path: _test\.go
+      linters:
+        - errcheck

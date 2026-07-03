@@ -18,14 +18,14 @@ func hnFixture(t *testing.T, storyID string, comments []map[string]any) *httptes
 		w.Header().Set("Content-Type", "application/json")
 		if r.URL.Query().Get("query") != "" {
 			// first call: story search
-			json.NewEncoder(w).Encode(map[string]any{
+			_ = json.NewEncoder(w).Encode(map[string]any{
 				"hits": []map[string]any{
 					{"objectID": storyID, "title": "Ask HN: Who is hiring? (June 2026)", "author": "whoishiring"},
 				},
 			})
 		} else {
 			// second call: comments
-			json.NewEncoder(w).Encode(map[string]any{"hits": comments})
+			_ = json.NewEncoder(w).Encode(map[string]any{"hits": comments})
 		}
 	}))
 	t.Cleanup(ts.Close)
@@ -78,7 +78,7 @@ func TestHackerNews_Scrape(t *testing.T) {
 	})
 
 	t.Run("non-200 from Algolia returns error", func(t *testing.T) {
-		ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusTooManyRequests)
 		}))
 		defer ts.Close()
@@ -92,7 +92,7 @@ func TestHackerNews_Scrape(t *testing.T) {
 	t.Run("no hiring post found returns error", func(t *testing.T) {
 		ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
-			json.NewEncoder(w).Encode(map[string]any{"hits": []any{}})
+			_ = json.NewEncoder(w).Encode(map[string]any{"hits": []any{}})
 		}))
 		defer ts.Close()
 

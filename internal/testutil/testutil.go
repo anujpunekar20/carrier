@@ -7,7 +7,7 @@ import (
 
 	entsql "entgo.io/ent/dialect/sql"
 	"github.com/anujpunekar20/carrier/internal/ent"
-	_ "modernc.org/sqlite"
+	_ "modernc.org/sqlite" // register sqlite driver
 )
 
 // NewClient opens an isolated in-memory SQLite database, runs the ent schema
@@ -25,7 +25,7 @@ func NewClient(t *testing.T) *ent.Client {
 	}
 	// Single connection required so PRAGMA foreign_keys sticks across queries.
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec("PRAGMA foreign_keys = ON"); err != nil {
+	if _, err := db.ExecContext(t.Context(), "PRAGMA foreign_keys = ON"); err != nil {
 		t.Fatalf("enable foreign_keys: %v", err)
 	}
 
@@ -37,8 +37,8 @@ func NewClient(t *testing.T) *ent.Client {
 	}
 
 	t.Cleanup(func() {
-		client.Close()
-		db.Close()
+		_ = client.Close()
+		_ = db.Close()
 	})
 
 	return client

@@ -72,7 +72,7 @@ func do(t *testing.T, app *fiber.App, method, path string, body any) *http.Respo
 
 	// Buffer the body so the caller can read it, then close the real body.
 	data, _ := io.ReadAll(resp.Body)
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	resp.Body = io.NopCloser(bytes.NewReader(data))
 	return resp
 }

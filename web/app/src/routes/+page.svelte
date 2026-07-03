@@ -1,2 +1,64 @@
-<h1>Welcome to SvelteKit</h1>
-<p>Visit <a href="https://svelte.dev/docs/kit">svelte.dev/docs/kit</a> to read the documentation</p>
+<script lang="ts">
+	import { goto } from '$app/navigation';
+	import SearchBar from '$lib/components/SearchBar.svelte';
+	import FilterBar from '$lib/components/FilterBar.svelte';
+	import JobCard from '$lib/components/JobCard.svelte';
+	import Pagination from '$lib/components/Pagination.svelte';
+	import type { PageData } from './$types';
+
+	let { data }: { data: PageData } = $props();
+
+	function buildUrl(overrides: Record<string, string | number | undefined>) {
+		const p = { ...data.params, ...overrides };
+		const parts: string[] = [];
+		for (const [k, v] of Object.entries(p)) {
+			if (v !== undefined && v !== '') parts.push(`${k}=${encodeURIComponent(String(v))}`);
+		}
+		return parts.length ? `/?${parts.join('&')}` : '/';
+	}
+
+	function onSearch(q: string) {
+		goto(buildUrl({ q, page: 1 }), { replaceState: true });
+	}
+
+	function onFilter(filters: {
+		company: string;
+		location: string;
+		source: string;
+		employment_type: string;
+	}) {
+		goto(buildUrl({ ...filters, page: 1 }), { replaceState: true });
+	}
+
+	function onPage(page: number) {
+		goto(buildUrl({ page }), { replaceState: true });
+	}
+</script>
+
+<div class="flex flex-col gap-6">
+	<SearchBar value={data.params.q} onsubmit={onSearch} />
+	<FilterBar
+		company={data.params.company}
+		location={data.params.location}
+		source={data.params.source}
+		employment_type={data.params.employment_type}
+		onchange={onFilter}
+	/>
+
+	{#if data.result.jobs.length === 0}
+		<p class="py-16 text-center text-gray-400">No jobs found. Try adjusting your filters.</p>
+	{:else}
+		<div class="flex flex-col gap-3">
+			{#each data.result.jobs as job (job.id)}
+				<JobCard {job} />
+			{/each}
+		</div>
+
+		<Pagination
+			page={data.result.page}
+			total={data.result.total}
+			limit={data.result.limit}
+			onpage={onPage}
+		/>
+	{/if}
+</div>

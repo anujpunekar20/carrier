@@ -12,7 +12,16 @@ import (
 	"github.com/anujpunekar20/carrier/internal/scraper"
 )
 
-const hnItemBase = "https://news.ycombinator.com/item?id="
+const (
+	hnItemBase        = "https://news.ycombinator.com/item?id="
+	hnHiringAuthor    = "whoishiring"
+	hnHiringTitleFrag = "Who is hiring"
+)
+
+var (
+	hnStorySearchPath  = "/api/v1/search?query=Ask+HN%3A+Who+is+hiring%3F&tags=story&restrictSearchableAttributes=title"
+	hnCommentsPathFmt  = "/api/v1/search?tags=comment,story_%s&hitsPerPage=1000"
+)
 
 // HackerNews scrapes the monthly "Ask HN: Who is hiring?" thread
 // via the Algolia HN search API (JSON — no HTML scraping of HN itself).
@@ -79,14 +88,14 @@ type algoliaSearchResult[T any] struct {
 }
 
 func (h *HackerNews) latestHiringPostID(ctx context.Context) (string, error) {
-	url := h.algoliaBase + "/api/v1/search?query=Ask+HN%3A+Who+is+hiring%3F&tags=story&restrictSearchableAttributes=title"
+	url := h.algoliaBase + hnStorySearchPath
 
 	var result algoliaSearchResult[algoliaStoryHit]
 	if err := h.getJSON(ctx, url, &result); err != nil {
 		return "", err
 	}
 	for _, hit := range result.Hits {
-		if hit.Author == "whoishiring" && strings.Contains(hit.Title, "Who is hiring") {
+		if hit.Author == hnHiringAuthor && strings.Contains(hit.Title, hnHiringTitleFrag) {
 			return hit.ObjectID, nil
 		}
 	}
@@ -94,7 +103,7 @@ func (h *HackerNews) latestHiringPostID(ctx context.Context) (string, error) {
 }
 
 func (h *HackerNews) fetchComments(ctx context.Context, storyID string) ([]algoliaCommentHit, error) {
-	url := fmt.Sprintf("%s/api/v1/search?tags=comment,story_%s&hitsPerPage=1000", h.algoliaBase, storyID)
+	url := fmt.Sprintf(h.algoliaBase+hnCommentsPathFmt, storyID)
 
 	var result algoliaSearchResult[algoliaCommentHit]
 	if err := h.getJSON(ctx, url, &result); err != nil {

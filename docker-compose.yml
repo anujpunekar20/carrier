@@ -1,0 +1,46 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: anuj
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: carrier
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U anuj -d carrier"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_USER: anuj
+      DB_PASSWORD: password
+      DB_NAME: carrier
+    depends_on:
+      db:
+        condition: service_healthy
+
+  scraper:
+    build: .
+    command: ["/scraper"]
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_USER: anuj
+      DB_PASSWORD: password
+      DB_NAME: carrier
+    depends_on:
+      db:
+        condition: service_healthy
+    profiles:
+      - scraper
+
+volumes:
+  pgdata:

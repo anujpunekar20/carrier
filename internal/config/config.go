@@ -15,10 +15,12 @@ type Config struct {
 	DBName     string
 }
 
-// Returns config reading from .env.
+// Returns config reading from environment, optionally seeded from envFile if it exists.
 func NewConfig(envFile string) (*Config, error) {
-	if err := godotenv.Load(envFile); err != nil {
-		return nil, fmt.Errorf("error reading .env: %w", err)
+	if _, err := os.Stat(envFile); err == nil {
+		if err := godotenv.Load(envFile); err != nil {
+			return nil, fmt.Errorf("load %s: %w", envFile, err)
+		}
 	}
 	return &Config{
 		DBHost:     os.Getenv("DB_HOST"),

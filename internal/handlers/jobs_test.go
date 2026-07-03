@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -60,7 +61,7 @@ func do(t *testing.T, app *fiber.App, method, path string, body any) *http.Respo
 	} else {
 		b = bytes.NewReader(nil)
 	}
-	req := httptest.NewRequest(method, path, b)
+	req := httptest.NewRequestWithContext(t.Context(), method, path, b)
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -68,6 +69,11 @@ func do(t *testing.T, app *fiber.App, method, path string, body any) *http.Respo
 	if err != nil {
 		t.Fatalf("app.Test: %v", err)
 	}
+
+	// Buffer the body so the caller can read it, then close the real body.
+	data, _ := io.ReadAll(resp.Body)
+	resp.Body.Close() //nolint:errcheck
+	resp.Body = io.NopCloser(bytes.NewReader(data))
 	return resp
 }
 

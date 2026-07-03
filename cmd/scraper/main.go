@@ -23,16 +23,15 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	defer client.Close()
-
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-	defer cancel()
 
 	if err := client.Schema.Create(
 		ctx,
 		migrate.WithDropIndex(true),
 		migrate.WithDropColumn(true),
 	); err != nil {
+		cancel()
+		_ = client.Close()
 		log.Fatalf("migrate: %v", err)
 	}
 
@@ -48,6 +47,8 @@ func main() {
 
 	// print a count per source so you can verify the run worked
 	total, err := client.Job.Query().Count(ctx)
+	cancel()
+	_ = client.Close()
 	if err != nil {
 		log.Printf("count query failed: %v", err)
 		return

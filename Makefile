@@ -1,6 +1,6 @@
 GOIMPORTS := $(shell go env GOPATH)/bin/goimports
 
-.PHONY: build run test lint fmt generate tidy check up down scrape dev lint-web fmt-web
+.PHONY: build run test lint fmt generate tidy check up down scrape dev
 
 build:
 	go build ./...
@@ -13,9 +13,11 @@ test:
 
 lint:
 	golangci-lint run
+	cd web/app && npm run lint
 
 fmt:
 	$(GOIMPORTS) -w .
+	cd web/app && npm run format
 
 gen:
 	go generate ./internal/ent/...
@@ -37,9 +39,3 @@ scrape:
 
 dev:
 	cd web/app && npm run dev
-
-lint-web:
-	cd web/app && npm run lint
-
-fmt-web:
-	cd web/app && npm run format

@@ -2,7 +2,6 @@ package sites
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
@@ -91,7 +90,7 @@ func (h *HackerNews) latestHiringPostID(ctx context.Context) (string, error) {
 	url := h.algoliaBase + hnStorySearchPath
 
 	var result algoliaSearchResult[algoliaStoryHit]
-	if err := h.getJSON(ctx, url, &result); err != nil {
+	if err := getJSON(ctx, h.client, url, &result); err != nil {
 		return "", err
 	}
 	for _, hit := range result.Hits {
@@ -106,32 +105,10 @@ func (h *HackerNews) fetchComments(ctx context.Context, storyID string) ([]algol
 	url := fmt.Sprintf(h.algoliaBase+hnCommentsPathFmt, storyID)
 
 	var result algoliaSearchResult[algoliaCommentHit]
-	if err := h.getJSON(ctx, url, &result); err != nil {
+	if err := getJSON(ctx, h.client, url, &result); err != nil {
 		return nil, err
 	}
 	return result.Hits, nil
-}
-
-func (h *HackerNews) getJSON(ctx context.Context, url string, v any) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return fmt.Errorf("build request: %w", err)
-	}
-
-	resp, err := h.client.Do(req)
-	if err != nil {
-		return fmt.Errorf("fetch: %w", err)
-	}
-	defer resp.Body.Close() //nolint:errcheck
-
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("unexpected status %d", resp.StatusCode)
-	}
-
-	if err := json.NewDecoder(resp.Body).Decode(v); err != nil {
-		return fmt.Errorf("decode json: %w", err)
-	}
-	return nil
 }
 
 // parseHNComment attempts to extract a job from a raw HN comment.

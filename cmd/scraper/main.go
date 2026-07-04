@@ -41,6 +41,13 @@ func main() {
 		svc,
 		sites.DefaultWeWorkRemotely(),
 		sites.DefaultHackerNews(),
+		sites.DefaultRemotive(),
+		sites.DefaultJobicy(),
+		sites.DefaultRemoteOK(),
+		sites.DefaultHimalayas(),
+		sites.DefaultArbeitnow(),
+		sites.DefaultWorkingNomads(),
+		sites.DefaultLinkedIn(),
 	)
 
 	runner.RunAll(ctx)

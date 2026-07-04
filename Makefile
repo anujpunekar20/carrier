@@ -35,7 +35,7 @@ down:
 	docker compose down
 
 scrape:
-	docker compose --profile scraper run --rm scraper
+	docker compose --profile scraper run --rm --build scraper
 
 dev:
 	cd web/app && npm run dev

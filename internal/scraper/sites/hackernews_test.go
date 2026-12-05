@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/anujpunekar20/carrier/internal/scraper/sites"
@@ -16,17 +18,23 @@ func hnFixture(t *testing.T, storyID string, comments []map[string]any) *httptes
 	t.Helper()
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		if r.URL.Query().Get("query") != "" {
-			// first call: story search
+		if strings.Contains(r.URL.Path, "search_by_date") {
+			// first call: newest whoishiring stories (the sibling thread comes first)
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"hits": []map[string]any{
+					{"objectID": "88888", "title": "Ask HN: Who wants to be hired? (June 2026)", "author": "whoishiring"},
 					{"objectID": storyID, "title": "Ask HN: Who is hiring? (June 2026)", "author": "whoishiring"},
 				},
 			})
-		} else {
-			// second call: comments
-			_ = json.NewEncoder(w).Encode(map[string]any{"hits": comments})
+			return
 		}
+		// second call: comments. Default parent_id to the story (top-level).
+		for _, c := range comments {
+			if _, ok := c["parent_id"]; !ok {
+				c["parent_id"], _ = strconv.Atoi(storyID)
+			}
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"hits": comments})
 	}))
 	t.Cleanup(ts.Close)
 	return ts
@@ -62,6 +70,39 @@ func TestHackerNews_Scrape(t *testing.T) {
 
 		attest.Equal(t, jobs[1].Company, "Globex")
 		attest.Equal(t, jobs[1].Title, "Backend Developer")
+	})
+
+	t.Run("real Algolia format: header line is not wrapped in <p>", func(t *testing.T) {
+		ts := hnFixture(t, "99999", []map[string]any{{
+			"objectID":     "10003",
+			"comment_text": "Initech | Staff Engineer &amp; Lead | REMOTE (US)<p>We build TPS tools.<p>Apply: <a href=\"https://initech.example/jobs\">initech.example/jobs</a>",
+			"created_at":   "2026-06-01T12:00:00.000Z",
+		}})
+
+		jobs, err := sites.NewHackerNews(ts.Client(), ts.URL).Scrape(context.Background())
+
+		attest.Ok(t, err)
+		attest.Equal(t, len(jobs), 1)
+		attest.Equal(t, jobs[0].Company, "Initech")
+		attest.Equal(t, jobs[0].Title, "Staff Engineer & Lead")
+		attest.Equal(t, *jobs[0].Location, "REMOTE (US)")
+		attest.Equal(t, *jobs[0].Description,
+			"Initech | Staff Engineer & Lead | REMOTE (US)\n\nWe build TPS tools.\n\nApply: initech.example/jobs")
+		attest.True(t, strings.Contains(*jobs[0].DescriptionHTML, `rel="nofollow noopener" target="_blank"`))
+	})
+
+	t.Run("skips replies and prose headers", func(t *testing.T) {
+		ts := hnFixture(t, "99999", []map[string]any{
+			{"objectID": "1", "parent_id": 10001, "comment_text": "Acme | Is this still open? | thanks"},
+			{"objectID": "2", "comment_text": "Zocdoc is hiring in NYC and PHX. We are looking to hire across all functions of tech | On-Site"},
+			{"objectID": "3", "comment_text": "Acme | Engineer | Remote"},
+		})
+
+		jobs, err := sites.NewHackerNews(ts.Client(), ts.URL).Scrape(context.Background())
+
+		attest.Ok(t, err)
+		attest.Equal(t, len(jobs), 1)
+		attest.Equal(t, jobs[0].URL, "https://news.ycombinator.com/item?id=3")
 	})
 
 	t.Run("skips comments without pipe separator", func(t *testing.T) {

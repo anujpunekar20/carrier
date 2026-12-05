@@ -9,14 +9,15 @@ import (
 // Source and ScrapedAt are intentionally absent — the Runner fills them in
 // from Scraper.Name() and time.Now(), ensuring consistency across all sites.
 type Job struct {
-	Title          string
-	Company        string
-	URL            string
-	Location       *string
-	Salary         *string
-	EmploymentType *string
-	Description    *string
-	PostedOn       *time.Time
+	Title           string
+	Company         string
+	URL             string
+	Location        *string
+	Salary          *string
+	EmploymentType  *string
+	Description     *string // plain text
+	DescriptionHTML *string // sanitized HTML
+	PostedOn        *time.Time
 }
 
 // Scraper is implemented by every site-specific scraper.

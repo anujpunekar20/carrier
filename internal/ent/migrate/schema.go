@@ -19,6 +19,7 @@ var (
 		{Name: "url", Type: field.TypeString, Unique: true},
 		{Name: "source", Type: field.TypeString},
 		{Name: "description", Type: field.TypeString, Nullable: true, Size: 2147483647},
+		{Name: "description_html", Type: field.TypeString, Nullable: true, Size: 2147483647},
 		{Name: "posted_on", Type: field.TypeTime, Nullable: true},
 		{Name: "scraped_at", Type: field.TypeTime},
 		{Name: "status", Type: field.TypeEnum, Enums: []string{"saved", "applied", "interview", "offer", "rejected"}, Default: "saved"},

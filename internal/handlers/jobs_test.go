@@ -198,6 +198,23 @@ func TestJobHandlers(t *testing.T) {
 			attest.Equal(t, got.Company, "Google")
 		})
 
+		t.Run("ignores client-supplied description_html (XSS guard)", func(t *testing.T) {
+			app, client := setup(t)
+			body := map[string]any{
+				"title":            "Engineer",
+				"company":          "Google",
+				"url":              "https://google.com/jobs/2",
+				"source":           "manual",
+				"scraped_at":       time.Now(),
+				"description_html": `<img src=x onerror="alert(1)">`,
+			}
+			resp := do(t, app, http.MethodPost, "/api/v1/jobs/", body)
+			attest.Equal(t, resp.StatusCode, http.StatusCreated)
+
+			got := client.Job.Query().OnlyX(t.Context())
+			attest.Equal(t, got.DescriptionHTML, "")
+		})
+
 		t.Run("missing required fields", func(t *testing.T) {
 			app, _ := setup(t)
 			body := map[string]any{"title": "Engineer"}

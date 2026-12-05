@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>We Work Remotely: Programming Jobs</title>
+    <item>
+      <title>Acme Corp: Software Engineer</title>
+      <region>Anywhere in the World</region>
+      <description>&lt;p&gt;Build things.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Go&lt;/li&gt;&lt;li&gt;Postgres&lt;/li&gt;&lt;/ul&gt;&lt;script&gt;alert(1)&lt;/script&gt;</description>
+      <pubDate>Sat, 14 Nov 2026 17:00:40 +0000</pubDate>
+      <guid>https://weworkremotely.com/remote-jobs/acme-corp-software-engineer</guid>
+      <link>https://weworkremotely.com/remote-jobs/acme-corp-software-engineer?utm_source=rss</link>
+    </item>
+    <item>
+      <title>Globex: Backend Developer</title>
+      <region></region>
+      <description></description>
+      <pubDate>not a date</pubDate>
+      <guid>https://weworkremotely.com/remote-jobs/globex-backend-developer</guid>
+    </item>
+    <item>
+      <title>No colon here</title>
+      <guid>https://weworkremotely.com/remote-jobs/bad-1</guid>
+    </item>
+    <item>
+      <title>Initech: Missing GUID</title>
+    </item>
+  </channel>
+</rss>

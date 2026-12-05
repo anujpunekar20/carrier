@@ -77,10 +77,7 @@ func (a *Arbeitnow) Scrape(ctx context.Context) ([]scraper.Job, error) {
 			et := aj.JobTypes[0]
 			j.EmploymentType = &et
 		}
-		if aj.Description != "" {
-			desc := stripHTML(aj.Description)
-			j.Description = &desc
-		}
+		setDescription(&j, aj.Description)
 		if aj.CreatedAt > 0 {
 			t := time.Unix(aj.CreatedAt, 0).UTC()
 			j.PostedOn = &t

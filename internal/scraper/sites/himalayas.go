@@ -73,10 +73,7 @@ func (h *Himalayas) Scrape(ctx context.Context) ([]scraper.Job, error) {
 		if hj.JobType != "" {
 			j.EmploymentType = &hj.JobType
 		}
-		if hj.Description != "" {
-			desc := stripHTML(hj.Description)
-			j.Description = &desc
-		}
+		setDescription(&j, hj.Description)
 		if hj.PubDate > 0 {
 			t := time.Unix(hj.PubDate, 0).UTC()
 			j.PostedOn = &t

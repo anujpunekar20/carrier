@@ -29,6 +29,8 @@ const (
 	FieldSource = "source"
 	// FieldDescription holds the string denoting the description field in the database.
 	FieldDescription = "description"
+	// FieldDescriptionHTML holds the string denoting the description_html field in the database.
+	FieldDescriptionHTML = "description_html"
 	// FieldPostedOn holds the string denoting the posted_on field in the database.
 	FieldPostedOn = "posted_on"
 	// FieldScrapedAt holds the string denoting the scraped_at field in the database.
@@ -52,6 +54,7 @@ var Columns = []string{
 	FieldURL,
 	FieldSource,
 	FieldDescription,
+	FieldDescriptionHTML,
 	FieldPostedOn,
 	FieldScrapedAt,
 	FieldStatus,
@@ -143,6 +146,11 @@ func BySource(opts ...sql.OrderTermOption) OrderOption {
 // ByDescription orders the results by the description field.
 func ByDescription(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDescription, opts...).ToFunc()
+}
+
+// ByDescriptionHTML orders the results by the description_html field.
+func ByDescriptionHTML(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDescriptionHTML, opts...).ToFunc()
 }
 
 // ByPostedOn orders the results by the posted_on field.

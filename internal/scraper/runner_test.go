@@ -60,7 +60,7 @@ func TestRunner_SavesNewJobs(t *testing.T) {
 	}
 }
 
-func TestRunner_SkipsDuplicateURL(t *testing.T) {
+func TestRunner_DedupesByURL(t *testing.T) {
 	client, svc := setup(t)
 	stub := &stubScraper{
 		name: "test-source",
@@ -76,24 +76,35 @@ func TestRunner_SkipsDuplicateURL(t *testing.T) {
 	attest.Equal(t, count, 1) // still only 1 row
 }
 
-func TestRunner_PreservesUserEdits(t *testing.T) {
+func TestRunner_RefreshesScrapedFieldsButPreservesUserEdits(t *testing.T) {
 	client, svc := setup(t)
+	old, oldHTML := "old text", "<p>old text</p>"
 	stub := &stubScraper{
 		name: "test-source",
-		jobs: []scraper.Job{makeJob("Engineer", "Acme", "https://example.com/1")},
+		jobs: []scraper.Job{{
+			Title: "Engineer", Company: "Acme", URL: "https://example.com/1",
+			Description: &old, DescriptionHTML: &oldHTML,
+		}},
 	}
 	runner := scraper.NewRunner(svc, stub)
-
 	runner.RunAll(t.Context())
 
-	// user marks the job as applied
+	// user tracks the job
 	j := client.Job.Query().OnlyX(t.Context())
-	client.Job.UpdateOneID(j.ID).SetStatus(job.StatusApplied).SaveX(t.Context())
+	client.Job.UpdateOneID(j.ID).SetStatus(job.StatusApplied).SetNotes("called them").SaveX(t.Context())
 
-	runner.RunAll(t.Context()) // re-run — same URL, should not overwrite
+	// source changes the posting
+	newText, newHTML := "new text", "<p>new text</p>"
+	stub.jobs[0].Title = "Senior Engineer"
+	stub.jobs[0].Description, stub.jobs[0].DescriptionHTML = &newText, &newHTML
+	runner.RunAll(t.Context())
 
-	updated, _ := client.Job.Get(t.Context(), j.ID)
-	attest.Equal(t, updated.Status, job.StatusApplied) // preserved
+	got := client.Job.GetX(t.Context(), j.ID)
+	attest.Equal(t, got.Status, job.StatusApplied) // user data preserved
+	attest.Equal(t, got.Notes, "called them")
+	attest.Equal(t, got.Title, "Senior Engineer") // scraped data refreshed
+	attest.Equal(t, got.Description, "new text")
+	attest.Equal(t, got.DescriptionHTML, "<p>new text</p>")
 }
 
 func TestRunner_PartialScrapeError(t *testing.T) {

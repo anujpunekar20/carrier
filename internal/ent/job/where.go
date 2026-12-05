@@ -94,6 +94,11 @@ func Description(v string) predicate.Job {
 	return predicate.Job(sql.FieldEQ(FieldDescription, v))
 }
 
+// DescriptionHTML applies equality check predicate on the "description_html" field. It's identical to DescriptionHTMLEQ.
+func DescriptionHTML(v string) predicate.Job {
+	return predicate.Job(sql.FieldEQ(FieldDescriptionHTML, v))
+}
+
 // PostedOn applies equality check predicate on the "posted_on" field. It's identical to PostedOnEQ.
 func PostedOn(v time.Time) predicate.Job {
 	return predicate.Job(sql.FieldEQ(FieldPostedOn, v))
@@ -667,6 +672,81 @@ func DescriptionEqualFold(v string) predicate.Job {
 // DescriptionContainsFold applies the ContainsFold predicate on the "description" field.
 func DescriptionContainsFold(v string) predicate.Job {
 	return predicate.Job(sql.FieldContainsFold(FieldDescription, v))
+}
+
+// DescriptionHTMLEQ applies the EQ predicate on the "description_html" field.
+func DescriptionHTMLEQ(v string) predicate.Job {
+	return predicate.Job(sql.FieldEQ(FieldDescriptionHTML, v))
+}
+
+// DescriptionHTMLNEQ applies the NEQ predicate on the "description_html" field.
+func DescriptionHTMLNEQ(v string) predicate.Job {
+	return predicate.Job(sql.FieldNEQ(FieldDescriptionHTML, v))
+}
+
+// DescriptionHTMLIn applies the In predicate on the "description_html" field.
+func DescriptionHTMLIn(vs ...string) predicate.Job {
+	return predicate.Job(sql.FieldIn(FieldDescriptionHTML, vs...))
+}
+
+// DescriptionHTMLNotIn applies the NotIn predicate on the "description_html" field.
+func DescriptionHTMLNotIn(vs ...string) predicate.Job {
+	return predicate.Job(sql.FieldNotIn(FieldDescriptionHTML, vs...))
+}
+
+// DescriptionHTMLGT applies the GT predicate on the "description_html" field.
+func DescriptionHTMLGT(v string) predicate.Job {
+	return predicate.Job(sql.FieldGT(FieldDescriptionHTML, v))
+}
+
+// DescriptionHTMLGTE applies the GTE predicate on the "description_html" field.
+func DescriptionHTMLGTE(v string) predicate.Job {
+	return predicate.Job(sql.FieldGTE(FieldDescriptionHTML, v))
+}
+
+// DescriptionHTMLLT applies the LT predicate on the "description_html" field.
+func DescriptionHTMLLT(v string) predicate.Job {
+	return predicate.Job(sql.FieldLT(FieldDescriptionHTML, v))
+}
+
+// DescriptionHTMLLTE applies the LTE predicate on the "description_html" field.
+func DescriptionHTMLLTE(v string) predicate.Job {
+	return predicate.Job(sql.FieldLTE(FieldDescriptionHTML, v))
+}
+
+// DescriptionHTMLContains applies the Contains predicate on the "description_html" field.
+func DescriptionHTMLContains(v string) predicate.Job {
+	return predicate.Job(sql.FieldContains(FieldDescriptionHTML, v))
+}
+
+// DescriptionHTMLHasPrefix applies the HasPrefix predicate on the "description_html" field.
+func DescriptionHTMLHasPrefix(v string) predicate.Job {
+	return predicate.Job(sql.FieldHasPrefix(FieldDescriptionHTML, v))
+}
+
+// DescriptionHTMLHasSuffix applies the HasSuffix predicate on the "description_html" field.
+func DescriptionHTMLHasSuffix(v string) predicate.Job {
+	return predicate.Job(sql.FieldHasSuffix(FieldDescriptionHTML, v))
+}
+
+// DescriptionHTMLIsNil applies the IsNil predicate on the "description_html" field.
+func DescriptionHTMLIsNil() predicate.Job {
+	return predicate.Job(sql.FieldIsNull(FieldDescriptionHTML))
+}
+
+// DescriptionHTMLNotNil applies the NotNil predicate on the "description_html" field.
+func DescriptionHTMLNotNil() predicate.Job {
+	return predicate.Job(sql.FieldNotNull(FieldDescriptionHTML))
+}
+
+// DescriptionHTMLEqualFold applies the EqualFold predicate on the "description_html" field.
+func DescriptionHTMLEqualFold(v string) predicate.Job {
+	return predicate.Job(sql.FieldEqualFold(FieldDescriptionHTML, v))
+}
+
+// DescriptionHTMLContainsFold applies the ContainsFold predicate on the "description_html" field.
+func DescriptionHTMLContainsFold(v string) predicate.Job {
+	return predicate.Job(sql.FieldContainsFold(FieldDescriptionHTML, v))
 }
 
 // PostedOnEQ applies the EQ predicate on the "posted_on" field.

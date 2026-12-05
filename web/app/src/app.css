@@ -1,1 +1,18 @@
 @import 'tailwindcss';
+
+/* Scraped job descriptions: minimal prose styling (Tailwind preflight resets lists/headings). */
+.job-description {
+	@apply space-y-3 leading-relaxed;
+}
+.job-description :is(h1, h2, h3, h4, h5, h6) {
+	@apply mt-4 font-semibold text-gray-800;
+}
+.job-description ul {
+	@apply list-disc space-y-1 pl-5;
+}
+.job-description ol {
+	@apply list-decimal space-y-1 pl-5;
+}
+.job-description a {
+	@apply text-blue-600 underline;
+}

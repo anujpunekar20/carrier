@@ -164,6 +164,26 @@ func (_u *JobUpdate) ClearDescription() *JobUpdate {
 	return _u
 }
 
+// SetDescriptionHTML sets the "description_html" field.
+func (_u *JobUpdate) SetDescriptionHTML(v string) *JobUpdate {
+	_u.mutation.SetDescriptionHTML(v)
+	return _u
+}
+
+// SetNillableDescriptionHTML sets the "description_html" field if the given value is not nil.
+func (_u *JobUpdate) SetNillableDescriptionHTML(v *string) *JobUpdate {
+	if v != nil {
+		_u.SetDescriptionHTML(*v)
+	}
+	return _u
+}
+
+// ClearDescriptionHTML clears the value of the "description_html" field.
+func (_u *JobUpdate) ClearDescriptionHTML() *JobUpdate {
+	_u.mutation.ClearDescriptionHTML()
+	return _u
+}
+
 // SetPostedOn sets the "posted_on" field.
 func (_u *JobUpdate) SetPostedOn(v time.Time) *JobUpdate {
 	_u.mutation.SetPostedOn(v)
@@ -321,6 +341,12 @@ func (_u *JobUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.DescriptionCleared() {
 		_spec.ClearField(job.FieldDescription, field.TypeString)
+	}
+	if value, ok := _u.mutation.DescriptionHTML(); ok {
+		_spec.SetField(job.FieldDescriptionHTML, field.TypeString, value)
+	}
+	if _u.mutation.DescriptionHTMLCleared() {
+		_spec.ClearField(job.FieldDescriptionHTML, field.TypeString)
 	}
 	if value, ok := _u.mutation.PostedOn(); ok {
 		_spec.SetField(job.FieldPostedOn, field.TypeTime, value)
@@ -493,6 +519,26 @@ func (_u *JobUpdateOne) SetNillableDescription(v *string) *JobUpdateOne {
 // ClearDescription clears the value of the "description" field.
 func (_u *JobUpdateOne) ClearDescription() *JobUpdateOne {
 	_u.mutation.ClearDescription()
+	return _u
+}
+
+// SetDescriptionHTML sets the "description_html" field.
+func (_u *JobUpdateOne) SetDescriptionHTML(v string) *JobUpdateOne {
+	_u.mutation.SetDescriptionHTML(v)
+	return _u
+}
+
+// SetNillableDescriptionHTML sets the "description_html" field if the given value is not nil.
+func (_u *JobUpdateOne) SetNillableDescriptionHTML(v *string) *JobUpdateOne {
+	if v != nil {
+		_u.SetDescriptionHTML(*v)
+	}
+	return _u
+}
+
+// ClearDescriptionHTML clears the value of the "description_html" field.
+func (_u *JobUpdateOne) ClearDescriptionHTML() *JobUpdateOne {
+	_u.mutation.ClearDescriptionHTML()
 	return _u
 }
 
@@ -683,6 +729,12 @@ func (_u *JobUpdateOne) sqlSave(ctx context.Context) (_node *Job, err error) {
 	}
 	if _u.mutation.DescriptionCleared() {
 		_spec.ClearField(job.FieldDescription, field.TypeString)
+	}
+	if value, ok := _u.mutation.DescriptionHTML(); ok {
+		_spec.SetField(job.FieldDescriptionHTML, field.TypeString, value)
+	}
+	if _u.mutation.DescriptionHTMLCleared() {
+		_spec.ClearField(job.FieldDescriptionHTML, field.TypeString)
 	}
 	if value, ok := _u.mutation.PostedOn(); ok {
 		_spec.SetField(job.FieldPostedOn, field.TypeTime, value)

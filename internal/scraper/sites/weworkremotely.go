@@ -2,12 +2,12 @@ package sites
 
 import (
 	"context"
+	"encoding/xml"
 	"fmt"
 	"net/http"
 	"strings"
 	"time"
 
-	"github.com/PuerkitoBio/goquery"
 	"github.com/anujpunekar20/carrier/internal/scraper"
 )
 
@@ -34,8 +34,20 @@ func DefaultWeWorkRemotely() *WeWorkRemotely {
 
 func (w *WeWorkRemotely) Name() string { return "weworkremotely" }
 
+// wwrFeed is the subset of the RSS feed we use. Each <item> carries the full
+// job description, so no per-job page fetches are needed.
+type wwrFeed struct {
+	Items []struct {
+		Title       string `xml:"title"` // "Company: Role"
+		Region      string `xml:"region"`
+		Description string `xml:"description"`
+		PubDate     string `xml:"pubDate"`
+		GUID        string `xml:"guid"` // canonical job URL (link has utm params)
+	} `xml:"channel>item"`
+}
+
 func (w *WeWorkRemotely) Scrape(ctx context.Context) ([]scraper.Job, error) {
-	url := w.baseURL + "/categories/remote-programming-jobs"
+	url := w.baseURL + "/categories/remote-programming-jobs.rss"
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
@@ -53,34 +65,27 @@ func (w *WeWorkRemotely) Scrape(ctx context.Context) ([]scraper.Job, error) {
 		return nil, fmt.Errorf("unexpected status %d", resp.StatusCode)
 	}
 
-	doc, err := goquery.NewDocumentFromReader(resp.Body)
-	if err != nil {
-		return nil, fmt.Errorf("parse html: %w", err)
+	var feed wwrFeed
+	if err := xml.NewDecoder(resp.Body).Decode(&feed); err != nil {
+		return nil, fmt.Errorf("parse rss: %w", err)
 	}
 
-	var jobs []scraper.Job
-
-	doc.Find("section.jobs li.feature").Each(func(_ int, sel *goquery.Selection) {
-		title := strings.TrimSpace(sel.Find("span.title").Text())
-		company := strings.TrimSpace(sel.Find("span.company").Text())
-		region := strings.TrimSpace(sel.Find("span.region").Text())
-		href, exists := sel.Find("a").Attr("href")
-
-		if title == "" || company == "" || !exists || href == "" {
-			return // skip malformed or incomplete cards
+	jobs := make([]scraper.Job, 0, len(feed.Items))
+	for _, it := range feed.Items {
+		company, title, ok := strings.Cut(it.Title, ": ")
+		company, title = strings.TrimSpace(company), strings.TrimSpace(title)
+		if !ok || company == "" || title == "" || it.GUID == "" {
+			continue // skip malformed items
 		}
-
-		jobURL := w.baseURL + href
-		j := scraper.Job{
-			Title:   title,
-			Company: company,
-			URL:     jobURL,
+		j := scraper.Job{Title: title, Company: company, URL: strings.TrimSpace(it.GUID)}
+		if r := strings.TrimSpace(it.Region); r != "" {
+			j.Location = &r
 		}
-		if region != "" {
-			j.Location = &region
+		if t, err := time.Parse(time.RFC1123Z, strings.TrimSpace(it.PubDate)); err == nil {
+			j.PostedOn = &t
 		}
+		setDescription(&j, it.Description)
 		jobs = append(jobs, j)
-	})
-
+	}
 	return jobs, nil
 }

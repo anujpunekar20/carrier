@@ -4,10 +4,10 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
-	"github.com/PuerkitoBio/goquery"
 	"github.com/anujpunekar20/carrier/internal/scraper"
 )
 
@@ -18,7 +18,9 @@ const (
 )
 
 var (
-	hnStorySearchPath = "/api/v1/search?query=Ask+HN%3A+Who+is+hiring%3F&tags=story&restrictSearchableAttributes=title"
+	// search_by_date (newest first) — plain /search ranks by relevance and picks
+	// years-old popular threads. author_whoishiring narrows to the official posts.
+	hnStorySearchPath = "/api/v1/search_by_date?tags=story,author_whoishiring&hitsPerPage=10"
 	hnCommentsPathFmt = "/api/v1/search?tags=comment,story_%s&hitsPerPage=1000"
 )
 
@@ -59,6 +61,9 @@ func (h *HackerNews) Scrape(ctx context.Context) ([]scraper.Job, error) {
 
 	var jobs []scraper.Job
 	for _, c := range comments {
+		if strconv.Itoa(c.ParentID) != storyID {
+			continue // replies to job posts, not job posts
+		}
 		j, ok := parseHNComment(c)
 		if !ok {
 			continue
@@ -80,6 +85,7 @@ type algoliaCommentHit struct {
 	ObjectID    string `json:"objectID"`
 	CommentText string `json:"comment_text"`
 	CreatedAt   string `json:"created_at"`
+	ParentID    int    `json:"parent_id"`
 }
 
 type algoliaSearchResult[T any] struct {
@@ -122,31 +128,14 @@ func parseHNComment(c algoliaCommentHit) (scraper.Job, bool) {
 		return scraper.Job{}, false
 	}
 
-	// comment_text arrives as HTML from Algolia; extract plain text paragraph by
-	// paragraph so that <p> boundaries become newlines in the resulting string.
-	doc, err := goquery.NewDocumentFromReader(strings.NewReader(c.CommentText))
-	if err != nil {
+	// comment_text is HTML. The header line ("Company | Role | …") is NOT wrapped
+	// in <p> — only later paragraphs are — so take the first line of the
+	// cleaned text rather than the first <p>.
+	text, safeHTML := cleanDescription(c.CommentText)
+	if text == "" {
 		return scraper.Job{}, false
 	}
-
-	var paragraphs []string
-	doc.Find("p").Each(func(_ int, s *goquery.Selection) {
-		if t := strings.TrimSpace(s.Text()); t != "" {
-			paragraphs = append(paragraphs, t)
-		}
-	})
-	if len(paragraphs) == 0 {
-		// fallback: no <p> tags, use raw text
-		if t := strings.TrimSpace(doc.Text()); t != "" {
-			paragraphs = []string{t}
-		}
-	}
-	if len(paragraphs) == 0 {
-		return scraper.Job{}, false
-	}
-
-	fullText := strings.Join(paragraphs, "\n")
-	firstLine := paragraphs[0]
+	firstLine, _, _ := strings.Cut(text, "\n")
 	parts := strings.Split(firstLine, "|")
 	if len(parts) < 2 {
 		return scraper.Job{}, false // no pipe separator → not a job posting
@@ -154,16 +143,20 @@ func parseHNComment(c algoliaCommentHit) (scraper.Job, bool) {
 
 	company := strings.TrimSpace(parts[0])
 	title := strings.TrimSpace(parts[1])
-	if company == "" || title == "" {
+	// ponytail: length cap is a heuristic — a 60+ char "company" is a prose
+	// sentence ("We're hiring in NYC and…"), not a name. An LLM extractor could
+	// salvage those posts later.
+	if company == "" || title == "" || len(company) > 60 {
 		return scraper.Job{}, false
 	}
 
 	jobURL := hnItemBase + c.ObjectID
 	j := scraper.Job{
-		Title:       title,
-		Company:     company,
-		URL:         jobURL,
-		Description: &fullText,
+		Title:           title,
+		Company:         company,
+		URL:             jobURL,
+		Description:     &text,
+		DescriptionHTML: &safeHTML,
 	}
 
 	if len(parts) >= 3 {

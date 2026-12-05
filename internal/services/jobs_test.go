@@ -86,6 +86,28 @@ func TestJobService(t *testing.T) {
 		attest.True(t, errors.As(err, &ce))
 	})
 
+	t.Run("UpsertScrapedJob/CreatedThenUpdated", func(t *testing.T) {
+		svc := setup(t)
+		in := services.CreateJobInput{
+			Title: "Go Dev", Company: "Acme", URL: "https://x.com/1", Source: "test",
+			ScrapedAt: time.Now(), Salary: ptr("$100k"),
+		}
+		created, err := svc.UpsertScrapedJob(t.Context(), in)
+		attest.Ok(t, err)
+		attest.True(t, created)
+
+		in.Title, in.Salary = "Senior Go Dev", nil // source dropped the salary
+		created, err = svc.UpsertScrapedJob(t.Context(), in)
+		attest.Ok(t, err)
+		attest.False(t, created)
+
+		res, err := svc.ListJobs(t.Context(), services.ListJobsParams{})
+		attest.Ok(t, err)
+		attest.Equal(t, res.Total, 1)
+		attest.Equal(t, res.Jobs[0].Title, "Senior Go Dev")
+		attest.Equal(t, res.Jobs[0].Salary, "") // cleared, mirrors the source
+	})
+
 	t.Run("GetJob/NotFound", func(t *testing.T) {
 		svc := setup(t)
 		_, err := svc.GetJob(t.Context(), 999)

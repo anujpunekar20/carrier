@@ -9,6 +9,8 @@ export interface Job {
 	salary?: string;
 	employment_type?: string;
 	description?: string;
+	/** Sanitized server-side (bluemonday) — safe for {@html}. */
+	description_html?: string;
 	posted_on?: string;
 	status?: 'saved' | 'applied' | 'interview' | 'offer' | 'rejected';
 	notes?: string;

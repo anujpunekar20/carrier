@@ -22,7 +22,14 @@
 		{#if data.job.description}
 			<div class="mt-5">
 				<h2 class="mb-2 text-sm font-medium text-gray-700">Description</h2>
-				<p class="whitespace-pre-wrap text-sm text-gray-600">{data.job.description}</p>
+				{#if data.job.description_html}
+					<div class="job-description text-sm text-gray-600">
+						<!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by the scraper (bluemonday UGC policy); the API never accepts client HTML -->
+						{@html data.job.description_html}
+					</div>
+				{:else}
+					<p class="whitespace-pre-wrap text-sm text-gray-600">{data.job.description}</p>
+				{/if}
 			</div>
 		{/if}
 	</div>

@@ -68,10 +68,7 @@ func (w *WorkingNomads) Scrape(ctx context.Context) ([]scraper.Job, error) {
 		if wj.Location != "" {
 			j.Location = &wj.Location
 		}
-		if wj.Description != "" {
-			desc := stripHTML(wj.Description)
-			j.Description = &desc
-		}
+		setDescription(&j, wj.Description)
 		if wj.PubDate != "" {
 			if t, err := time.Parse(time.RFC3339, wj.PubDate); err == nil {
 				j.PostedOn = &t

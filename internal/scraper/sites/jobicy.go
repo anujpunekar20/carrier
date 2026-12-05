@@ -34,13 +34,13 @@ const jobicyPath = "/api/v2/remote-jobs?count=50"
 func (j *Jobicy) Name() string { return "jobicy" }
 
 type jobicyJob struct {
-	JobTitle    string   `json:"jobTitle"`
-	CompanyName string   `json:"companyName"`
-	JobURL      string   `json:"url"`
-	JobRegion   string   `json:"jobRegion"`
-	JobType     []string `json:"jobType"`
-	JobExcerpt  string   `json:"jobExcerpt"`
-	PubDate     string   `json:"pubDate"`
+	JobTitle       string   `json:"jobTitle"`
+	CompanyName    string   `json:"companyName"`
+	JobURL         string   `json:"url"`
+	JobGeo         string   `json:"jobGeo"`
+	JobType        []string `json:"jobType"`
+	JobDescription string   `json:"jobDescription"`
+	PubDate        string   `json:"pubDate"`
 }
 
 type jobicyResponse struct {
@@ -65,17 +65,14 @@ func (j *Jobicy) Scrape(ctx context.Context) ([]scraper.Job, error) {
 			Company: jj.CompanyName,
 			URL:     jj.JobURL,
 		}
-		if jj.JobRegion != "" {
-			job.Location = &jj.JobRegion
+		if jj.JobGeo != "" {
+			job.Location = &jj.JobGeo
 		}
 		if len(jj.JobType) > 0 {
 			et := strings.Join(jj.JobType, ", ")
 			job.EmploymentType = &et
 		}
-		if jj.JobExcerpt != "" {
-			desc := stripHTML(jj.JobExcerpt)
-			job.Description = &desc
-		}
+		setDescription(&job, jj.JobDescription)
 		if jj.PubDate != "" {
 			if t, err := time.Parse("2006-01-02 15:04:05", jj.PubDate); err == nil {
 				job.PostedOn = &t

@@ -30,25 +30,26 @@ const (
 // JobMutation represents an operation that mutates the Job nodes in the graph.
 type JobMutation struct {
 	config
-	op              Op
-	typ             string
-	id              *int
-	title           *string
-	company         *string
-	location        *string
-	salary          *string
-	employment_type *string
-	url             *string
-	source          *string
-	description     *string
-	posted_on       *time.Time
-	scraped_at      *time.Time
-	status          *job.Status
-	notes           *string
-	clearedFields   map[string]struct{}
-	done            bool
-	oldValue        func(context.Context) (*Job, error)
-	predicates      []predicate.Job
+	op               Op
+	typ              string
+	id               *int
+	title            *string
+	company          *string
+	location         *string
+	salary           *string
+	employment_type  *string
+	url              *string
+	source           *string
+	description      *string
+	description_html *string
+	posted_on        *time.Time
+	scraped_at       *time.Time
+	status           *job.Status
+	notes            *string
+	clearedFields    map[string]struct{}
+	done             bool
+	oldValue         func(context.Context) (*Job, error)
+	predicates       []predicate.Job
 }
 
 var _ ent.Mutation = (*JobMutation)(nil)
@@ -489,6 +490,55 @@ func (m *JobMutation) ResetDescription() {
 	delete(m.clearedFields, job.FieldDescription)
 }
 
+// SetDescriptionHTML sets the "description_html" field.
+func (m *JobMutation) SetDescriptionHTML(s string) {
+	m.description_html = &s
+}
+
+// DescriptionHTML returns the value of the "description_html" field in the mutation.
+func (m *JobMutation) DescriptionHTML() (r string, exists bool) {
+	v := m.description_html
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDescriptionHTML returns the old "description_html" field's value of the Job entity.
+// If the Job object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *JobMutation) OldDescriptionHTML(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDescriptionHTML is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDescriptionHTML requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDescriptionHTML: %w", err)
+	}
+	return oldValue.DescriptionHTML, nil
+}
+
+// ClearDescriptionHTML clears the value of the "description_html" field.
+func (m *JobMutation) ClearDescriptionHTML() {
+	m.description_html = nil
+	m.clearedFields[job.FieldDescriptionHTML] = struct{}{}
+}
+
+// DescriptionHTMLCleared returns if the "description_html" field was cleared in this mutation.
+func (m *JobMutation) DescriptionHTMLCleared() bool {
+	_, ok := m.clearedFields[job.FieldDescriptionHTML]
+	return ok
+}
+
+// ResetDescriptionHTML resets all changes to the "description_html" field.
+func (m *JobMutation) ResetDescriptionHTML() {
+	m.description_html = nil
+	delete(m.clearedFields, job.FieldDescriptionHTML)
+}
+
 // SetPostedOn sets the "posted_on" field.
 func (m *JobMutation) SetPostedOn(t time.Time) {
 	m.posted_on = &t
@@ -693,7 +743,7 @@ func (m *JobMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *JobMutation) Fields() []string {
-	fields := make([]string, 0, 12)
+	fields := make([]string, 0, 13)
 	if m.title != nil {
 		fields = append(fields, job.FieldTitle)
 	}
@@ -717,6 +767,9 @@ func (m *JobMutation) Fields() []string {
 	}
 	if m.description != nil {
 		fields = append(fields, job.FieldDescription)
+	}
+	if m.description_html != nil {
+		fields = append(fields, job.FieldDescriptionHTML)
 	}
 	if m.posted_on != nil {
 		fields = append(fields, job.FieldPostedOn)
@@ -754,6 +807,8 @@ func (m *JobMutation) Field(name string) (ent.Value, bool) {
 		return m.Source()
 	case job.FieldDescription:
 		return m.Description()
+	case job.FieldDescriptionHTML:
+		return m.DescriptionHTML()
 	case job.FieldPostedOn:
 		return m.PostedOn()
 	case job.FieldScrapedAt:
@@ -787,6 +842,8 @@ func (m *JobMutation) OldField(ctx context.Context, name string) (ent.Value, err
 		return m.OldSource(ctx)
 	case job.FieldDescription:
 		return m.OldDescription(ctx)
+	case job.FieldDescriptionHTML:
+		return m.OldDescriptionHTML(ctx)
 	case job.FieldPostedOn:
 		return m.OldPostedOn(ctx)
 	case job.FieldScrapedAt:
@@ -860,6 +917,13 @@ func (m *JobMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetDescription(v)
 		return nil
+	case job.FieldDescriptionHTML:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDescriptionHTML(v)
+		return nil
 	case job.FieldPostedOn:
 		v, ok := value.(time.Time)
 		if !ok {
@@ -930,6 +994,9 @@ func (m *JobMutation) ClearedFields() []string {
 	if m.FieldCleared(job.FieldDescription) {
 		fields = append(fields, job.FieldDescription)
 	}
+	if m.FieldCleared(job.FieldDescriptionHTML) {
+		fields = append(fields, job.FieldDescriptionHTML)
+	}
 	if m.FieldCleared(job.FieldPostedOn) {
 		fields = append(fields, job.FieldPostedOn)
 	}
@@ -961,6 +1028,9 @@ func (m *JobMutation) ClearField(name string) error {
 		return nil
 	case job.FieldDescription:
 		m.ClearDescription()
+		return nil
+	case job.FieldDescriptionHTML:
+		m.ClearDescriptionHTML()
 		return nil
 	case job.FieldPostedOn:
 		m.ClearPostedOn()
@@ -999,6 +1069,9 @@ func (m *JobMutation) ResetField(name string) error {
 		return nil
 	case job.FieldDescription:
 		m.ResetDescription()
+		return nil
+	case job.FieldDescriptionHTML:
+		m.ResetDescriptionHTML()
 		return nil
 	case job.FieldPostedOn:
 		m.ResetPostedOn()

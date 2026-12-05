@@ -16,18 +16,18 @@ const jobicyFixture = `{
       "jobTitle": "Backend Engineer",
       "companyName": "TechCo",
       "url": "https://jobicy.com/jobs/1",
-      "jobRegion": "USA",
+      "jobGeo": "USA",
       "jobType": ["full-time"],
-      "jobExcerpt": "<p>Write backend code.</p>",
+      "jobDescription": "<p>Write backend code.</p><ul><li>Go</li><li>SQL</li></ul>",
       "pubDate": "2024-03-01 09:00:00"
     },
     {
       "jobTitle": "DevOps",
       "companyName": "Ops Inc",
       "url": "https://jobicy.com/jobs/2",
-      "jobRegion": "",
+      "jobGeo": "",
       "jobType": [],
-      "jobExcerpt": "",
+      "jobDescription": "",
       "pubDate": ""
     },
     {
@@ -58,7 +58,8 @@ func TestJobicy_Scrape(t *testing.T) {
 		attest.Equal(t, jobs[0].URL, "https://jobicy.com/jobs/1")
 		attest.Equal(t, *jobs[0].Location, "USA")
 		attest.Equal(t, *jobs[0].EmploymentType, "full-time") // joined from array
-		attest.Equal(t, *jobs[0].Description, "Write backend code.")
+		attest.Equal(t, *jobs[0].Description, "Write backend code.\n\n- Go\n- SQL")
+		attest.Equal(t, *jobs[0].DescriptionHTML, "<p>Write backend code.</p><ul><li>Go</li><li>SQL</li></ul>")
 		attest.NotZero(t, jobs[0].PostedOn)
 
 		attest.Equal(t, jobs[1].Title, "DevOps")

@@ -33,6 +33,8 @@ type Job struct {
 	Source string `json:"source,omitempty"`
 	// Description holds the value of the "description" field.
 	Description string `json:"description,omitempty"`
+	// DescriptionHTML holds the value of the "description_html" field.
+	DescriptionHTML string `json:"description_html,omitempty"`
 	// PostedOn holds the value of the "posted_on" field.
 	PostedOn time.Time `json:"posted_on,omitempty"`
 	// ScrapedAt holds the value of the "scraped_at" field.
@@ -51,7 +53,7 @@ func (*Job) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case job.FieldID:
 			values[i] = new(sql.NullInt64)
-		case job.FieldTitle, job.FieldCompany, job.FieldLocation, job.FieldSalary, job.FieldEmploymentType, job.FieldURL, job.FieldSource, job.FieldDescription, job.FieldStatus, job.FieldNotes:
+		case job.FieldTitle, job.FieldCompany, job.FieldLocation, job.FieldSalary, job.FieldEmploymentType, job.FieldURL, job.FieldSource, job.FieldDescription, job.FieldDescriptionHTML, job.FieldStatus, job.FieldNotes:
 			values[i] = new(sql.NullString)
 		case job.FieldPostedOn, job.FieldScrapedAt:
 			values[i] = new(sql.NullTime)
@@ -123,6 +125,12 @@ func (_m *Job) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field description", values[i])
 			} else if value.Valid {
 				_m.Description = value.String
+			}
+		case job.FieldDescriptionHTML:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field description_html", values[i])
+			} else if value.Valid {
+				_m.DescriptionHTML = value.String
 			}
 		case job.FieldPostedOn:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -207,6 +215,9 @@ func (_m *Job) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("description=")
 	builder.WriteString(_m.Description)
+	builder.WriteString(", ")
+	builder.WriteString("description_html=")
+	builder.WriteString(_m.DescriptionHTML)
 	builder.WriteString(", ")
 	builder.WriteString("posted_on=")
 	builder.WriteString(_m.PostedOn.Format(time.ANSIC))

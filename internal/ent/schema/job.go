@@ -20,7 +20,8 @@ func (Job) Fields() []ent.Field {
 		field.String("employment_type").Optional(),
 		field.String("url").Unique(),
 		field.String("source"),
-		field.Text("description").Optional(),
+		field.Text("description").Optional(),      // plain text: search + matching
+		field.Text("description_html").Optional(), // sanitized HTML: display only
 		field.Time("posted_on").Optional(),
 		field.Time("scraped_at"),
 		field.Enum("status").

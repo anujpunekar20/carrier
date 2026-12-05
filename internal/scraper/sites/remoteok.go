@@ -63,17 +63,14 @@ func (r *RemoteOK) Scrape(ctx context.Context) ([]scraper.Job, error) {
 			continue
 		}
 		j := scraper.Job{
-			Title:   rj.Position,
-			Company: rj.Company,
+			Title:   fixMojibake(rj.Position),
+			Company: fixMojibake(rj.Company),
 			URL:     rj.URL,
 		}
 		if rj.Location != "" {
 			j.Location = &rj.Location
 		}
-		if rj.Description != "" {
-			desc := stripHTML(rj.Description)
-			j.Description = &desc
-		}
+		setDescription(&j, fixMojibake(rj.Description))
 		if rj.Date != "" {
 			if t, err := time.Parse(time.RFC3339, rj.Date); err == nil {
 				j.PostedOn = &t

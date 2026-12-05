@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/anujpunekar20/carrier/internal/ent/job"
@@ -18,6 +19,7 @@ type JobCreate struct {
 	config
 	mutation *JobMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetTitle sets the "title" field.
@@ -96,6 +98,20 @@ func (_c *JobCreate) SetDescription(v string) *JobCreate {
 func (_c *JobCreate) SetNillableDescription(v *string) *JobCreate {
 	if v != nil {
 		_c.SetDescription(*v)
+	}
+	return _c
+}
+
+// SetDescriptionHTML sets the "description_html" field.
+func (_c *JobCreate) SetDescriptionHTML(v string) *JobCreate {
+	_c.mutation.SetDescriptionHTML(v)
+	return _c
+}
+
+// SetNillableDescriptionHTML sets the "description_html" field if the given value is not nil.
+func (_c *JobCreate) SetNillableDescriptionHTML(v *string) *JobCreate {
+	if v != nil {
+		_c.SetDescriptionHTML(*v)
 	}
 	return _c
 }
@@ -240,6 +256,7 @@ func (_c *JobCreate) createSpec() (*Job, *sqlgraph.CreateSpec) {
 		_node = &Job{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(job.Table, sqlgraph.NewFieldSpec(job.FieldID, field.TypeInt))
 	)
+	_spec.OnConflict = _c.conflict
 	if value, ok := _c.mutation.Title(); ok {
 		_spec.SetField(job.FieldTitle, field.TypeString, value)
 		_node.Title = value
@@ -272,6 +289,10 @@ func (_c *JobCreate) createSpec() (*Job, *sqlgraph.CreateSpec) {
 		_spec.SetField(job.FieldDescription, field.TypeString, value)
 		_node.Description = value
 	}
+	if value, ok := _c.mutation.DescriptionHTML(); ok {
+		_spec.SetField(job.FieldDescriptionHTML, field.TypeString, value)
+		_node.DescriptionHTML = value
+	}
 	if value, ok := _c.mutation.PostedOn(); ok {
 		_spec.SetField(job.FieldPostedOn, field.TypeTime, value)
 		_node.PostedOn = value
@@ -291,11 +312,563 @@ func (_c *JobCreate) createSpec() (*Job, *sqlgraph.CreateSpec) {
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.Job.Create().
+//		SetTitle(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.JobUpsert) {
+//			SetTitle(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *JobCreate) OnConflict(opts ...sql.ConflictOption) *JobUpsertOne {
+	_c.conflict = opts
+	return &JobUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.Job.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *JobCreate) OnConflictColumns(columns ...string) *JobUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &JobUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// JobUpsertOne is the builder for "upsert"-ing
+	//  one Job node.
+	JobUpsertOne struct {
+		create *JobCreate
+	}
+
+	// JobUpsert is the "OnConflict" setter.
+	JobUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetTitle sets the "title" field.
+func (u *JobUpsert) SetTitle(v string) *JobUpsert {
+	u.Set(job.FieldTitle, v)
+	return u
+}
+
+// UpdateTitle sets the "title" field to the value that was provided on create.
+func (u *JobUpsert) UpdateTitle() *JobUpsert {
+	u.SetExcluded(job.FieldTitle)
+	return u
+}
+
+// SetCompany sets the "company" field.
+func (u *JobUpsert) SetCompany(v string) *JobUpsert {
+	u.Set(job.FieldCompany, v)
+	return u
+}
+
+// UpdateCompany sets the "company" field to the value that was provided on create.
+func (u *JobUpsert) UpdateCompany() *JobUpsert {
+	u.SetExcluded(job.FieldCompany)
+	return u
+}
+
+// SetLocation sets the "location" field.
+func (u *JobUpsert) SetLocation(v string) *JobUpsert {
+	u.Set(job.FieldLocation, v)
+	return u
+}
+
+// UpdateLocation sets the "location" field to the value that was provided on create.
+func (u *JobUpsert) UpdateLocation() *JobUpsert {
+	u.SetExcluded(job.FieldLocation)
+	return u
+}
+
+// ClearLocation clears the value of the "location" field.
+func (u *JobUpsert) ClearLocation() *JobUpsert {
+	u.SetNull(job.FieldLocation)
+	return u
+}
+
+// SetSalary sets the "salary" field.
+func (u *JobUpsert) SetSalary(v string) *JobUpsert {
+	u.Set(job.FieldSalary, v)
+	return u
+}
+
+// UpdateSalary sets the "salary" field to the value that was provided on create.
+func (u *JobUpsert) UpdateSalary() *JobUpsert {
+	u.SetExcluded(job.FieldSalary)
+	return u
+}
+
+// ClearSalary clears the value of the "salary" field.
+func (u *JobUpsert) ClearSalary() *JobUpsert {
+	u.SetNull(job.FieldSalary)
+	return u
+}
+
+// SetEmploymentType sets the "employment_type" field.
+func (u *JobUpsert) SetEmploymentType(v string) *JobUpsert {
+	u.Set(job.FieldEmploymentType, v)
+	return u
+}
+
+// UpdateEmploymentType sets the "employment_type" field to the value that was provided on create.
+func (u *JobUpsert) UpdateEmploymentType() *JobUpsert {
+	u.SetExcluded(job.FieldEmploymentType)
+	return u
+}
+
+// ClearEmploymentType clears the value of the "employment_type" field.
+func (u *JobUpsert) ClearEmploymentType() *JobUpsert {
+	u.SetNull(job.FieldEmploymentType)
+	return u
+}
+
+// SetURL sets the "url" field.
+func (u *JobUpsert) SetURL(v string) *JobUpsert {
+	u.Set(job.FieldURL, v)
+	return u
+}
+
+// UpdateURL sets the "url" field to the value that was provided on create.
+func (u *JobUpsert) UpdateURL() *JobUpsert {
+	u.SetExcluded(job.FieldURL)
+	return u
+}
+
+// SetSource sets the "source" field.
+func (u *JobUpsert) SetSource(v string) *JobUpsert {
+	u.Set(job.FieldSource, v)
+	return u
+}
+
+// UpdateSource sets the "source" field to the value that was provided on create.
+func (u *JobUpsert) UpdateSource() *JobUpsert {
+	u.SetExcluded(job.FieldSource)
+	return u
+}
+
+// SetDescription sets the "description" field.
+func (u *JobUpsert) SetDescription(v string) *JobUpsert {
+	u.Set(job.FieldDescription, v)
+	return u
+}
+
+// UpdateDescription sets the "description" field to the value that was provided on create.
+func (u *JobUpsert) UpdateDescription() *JobUpsert {
+	u.SetExcluded(job.FieldDescription)
+	return u
+}
+
+// ClearDescription clears the value of the "description" field.
+func (u *JobUpsert) ClearDescription() *JobUpsert {
+	u.SetNull(job.FieldDescription)
+	return u
+}
+
+// SetDescriptionHTML sets the "description_html" field.
+func (u *JobUpsert) SetDescriptionHTML(v string) *JobUpsert {
+	u.Set(job.FieldDescriptionHTML, v)
+	return u
+}
+
+// UpdateDescriptionHTML sets the "description_html" field to the value that was provided on create.
+func (u *JobUpsert) UpdateDescriptionHTML() *JobUpsert {
+	u.SetExcluded(job.FieldDescriptionHTML)
+	return u
+}
+
+// ClearDescriptionHTML clears the value of the "description_html" field.
+func (u *JobUpsert) ClearDescriptionHTML() *JobUpsert {
+	u.SetNull(job.FieldDescriptionHTML)
+	return u
+}
+
+// SetPostedOn sets the "posted_on" field.
+func (u *JobUpsert) SetPostedOn(v time.Time) *JobUpsert {
+	u.Set(job.FieldPostedOn, v)
+	return u
+}
+
+// UpdatePostedOn sets the "posted_on" field to the value that was provided on create.
+func (u *JobUpsert) UpdatePostedOn() *JobUpsert {
+	u.SetExcluded(job.FieldPostedOn)
+	return u
+}
+
+// ClearPostedOn clears the value of the "posted_on" field.
+func (u *JobUpsert) ClearPostedOn() *JobUpsert {
+	u.SetNull(job.FieldPostedOn)
+	return u
+}
+
+// SetScrapedAt sets the "scraped_at" field.
+func (u *JobUpsert) SetScrapedAt(v time.Time) *JobUpsert {
+	u.Set(job.FieldScrapedAt, v)
+	return u
+}
+
+// UpdateScrapedAt sets the "scraped_at" field to the value that was provided on create.
+func (u *JobUpsert) UpdateScrapedAt() *JobUpsert {
+	u.SetExcluded(job.FieldScrapedAt)
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *JobUpsert) SetStatus(v job.Status) *JobUpsert {
+	u.Set(job.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *JobUpsert) UpdateStatus() *JobUpsert {
+	u.SetExcluded(job.FieldStatus)
+	return u
+}
+
+// SetNotes sets the "notes" field.
+func (u *JobUpsert) SetNotes(v string) *JobUpsert {
+	u.Set(job.FieldNotes, v)
+	return u
+}
+
+// UpdateNotes sets the "notes" field to the value that was provided on create.
+func (u *JobUpsert) UpdateNotes() *JobUpsert {
+	u.SetExcluded(job.FieldNotes)
+	return u
+}
+
+// ClearNotes clears the value of the "notes" field.
+func (u *JobUpsert) ClearNotes() *JobUpsert {
+	u.SetNull(job.FieldNotes)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create.
+// Using this option is equivalent to using:
+//
+//	client.Job.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//		).
+//		Exec(ctx)
+func (u *JobUpsertOne) UpdateNewValues() *JobUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.Job.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *JobUpsertOne) Ignore() *JobUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *JobUpsertOne) DoNothing() *JobUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the JobCreate.OnConflict
+// documentation for more info.
+func (u *JobUpsertOne) Update(set func(*JobUpsert)) *JobUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&JobUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetTitle sets the "title" field.
+func (u *JobUpsertOne) SetTitle(v string) *JobUpsertOne {
+	return u.Update(func(s *JobUpsert) {
+		s.SetTitle(v)
+	})
+}
+
+// UpdateTitle sets the "title" field to the value that was provided on create.
+func (u *JobUpsertOne) UpdateTitle() *JobUpsertOne {
+	return u.Update(func(s *JobUpsert) {
+		s.UpdateTitle()
+	})
+}
+
+// SetCompany sets the "company" field.
+func (u *JobUpsertOne) SetCompany(v string) *JobUpsertOne {
+	return u.Update(func(s *JobUpsert) {
+		s.SetCompany(v)
+	})
+}
+
+// UpdateCompany sets the "company" field to the value that was provided on create.
+func (u *JobUpsertOne) UpdateCompany() *JobUpsertOne {
+	return u.Update(func(s *JobUpsert) {
+		s.UpdateCompany()
+	})
+}
+
+// SetLocation sets the "location" field.
+func (u *JobUpsertOne) SetLocation(v string) *JobUpsertOne {
+	return u.Update(func(s *JobUpsert) {
+		s.SetLocation(v)
+	})
+}
+
+// UpdateLocation sets the "location" field to the value that was provided on create.
+func (u *JobUpsertOne) UpdateLocation() *JobUpsertOne {
+	return u.Update(func(s *JobUpsert) {
+		s.UpdateLocation()
+	})
+}
+
+// ClearLocation clears the value of the "location" field.
+func (u *JobUpsertOne) ClearLocation() *JobUpsertOne {
+	return u.Update(func(s *JobUpsert) {
+		s.ClearLocation()
+	})
+}
+
+// SetSalary sets the "salary" field.
+func (u *JobUpsertOne) SetSalary(v string) *JobUpsertOne {
+	return u.Update(func(s *JobUpsert) {
+		s.SetSalary(v)
+	})
+}
+
+// UpdateSalary sets the "salary" field to the value that was provided on create.
+func (u *JobUpsertOne) UpdateSalary() *JobUpsertOne {
+	return u.Update(func(s *JobUpsert) {
+		s.UpdateSalary()
+	})
+}
+
+// ClearSalary clears the value of the "salary" field.
+func (u *JobUpsertOne) ClearSalary() *JobUpsertOne {
+	return u.Update(func(s *JobUpsert) {
+		s.ClearSalary()
+	})
+}
+
+// SetEmploymentType sets the "employment_type" field.
+func (u *JobUpsertOne) SetEmploymentType(v string) *JobUpsertOne {
+	return u.Update(func(s *JobUpsert) {
+		s.SetEmploymentType(v)
+	})
+}
+
+// UpdateEmploymentType sets the "employment_type" field to the value that was provided on create.
+func (u *JobUpsertOne) UpdateEmploymentType() *JobUpsertOne {
+	return u.Update(func(s *JobUpsert) {
+		s.UpdateEmploymentType()
+	})
+}
+
+// ClearEmploymentType clears the value of the "employment_type" field.
+func (u *JobUpsertOne) ClearEmploymentType() *JobUpsertOne {
+	return u.Update(func(s *JobUpsert) {
+		s.ClearEmploymentType()
+	})
+}
+
+// SetURL sets the "url" field.
+func (u *JobUpsertOne) SetURL(v string) *JobUpsertOne {
+	return u.Update(func(s *JobUpsert) {
+		s.SetURL(v)
+	})
+}
+
+// UpdateURL sets the "url" field to the value that was provided on create.
+func (u *JobUpsertOne) UpdateURL() *JobUpsertOne {
+	return u.Update(func(s *JobUpsert) {
+		s.UpdateURL()
+	})
+}
+
+// SetSource sets the "source" field.
+func (u *JobUpsertOne) SetSource(v string) *JobUpsertOne {
+	return u.Update(func(s *JobUpsert) {
+		s.SetSource(v)
+	})
+}
+
+// UpdateSource sets the "source" field to the value that was provided on create.
+func (u *JobUpsertOne) UpdateSource() *JobUpsertOne {
+	return u.Update(func(s *JobUpsert) {
+		s.UpdateSource()
+	})
+}
+
+// SetDescription sets the "description" field.
+func (u *JobUpsertOne) SetDescription(v string) *JobUpsertOne {
+	return u.Update(func(s *JobUpsert) {
+		s.SetDescription(v)
+	})
+}
+
+// UpdateDescription sets the "description" field to the value that was provided on create.
+func (u *JobUpsertOne) UpdateDescription() *JobUpsertOne {
+	return u.Update(func(s *JobUpsert) {
+		s.UpdateDescription()
+	})
+}
+
+// ClearDescription clears the value of the "description" field.
+func (u *JobUpsertOne) ClearDescription() *JobUpsertOne {
+	return u.Update(func(s *JobUpsert) {
+		s.ClearDescription()
+	})
+}
+
+// SetDescriptionHTML sets the "description_html" field.
+func (u *JobUpsertOne) SetDescriptionHTML(v string) *JobUpsertOne {
+	return u.Update(func(s *JobUpsert) {
+		s.SetDescriptionHTML(v)
+	})
+}
+
+// UpdateDescriptionHTML sets the "description_html" field to the value that was provided on create.
+func (u *JobUpsertOne) UpdateDescriptionHTML() *JobUpsertOne {
+	return u.Update(func(s *JobUpsert) {
+		s.UpdateDescriptionHTML()
+	})
+}
+
+// ClearDescriptionHTML clears the value of the "description_html" field.
+func (u *JobUpsertOne) ClearDescriptionHTML() *JobUpsertOne {
+	return u.Update(func(s *JobUpsert) {
+		s.ClearDescriptionHTML()
+	})
+}
+
+// SetPostedOn sets the "posted_on" field.
+func (u *JobUpsertOne) SetPostedOn(v time.Time) *JobUpsertOne {
+	return u.Update(func(s *JobUpsert) {
+		s.SetPostedOn(v)
+	})
+}
+
+// UpdatePostedOn sets the "posted_on" field to the value that was provided on create.
+func (u *JobUpsertOne) UpdatePostedOn() *JobUpsertOne {
+	return u.Update(func(s *JobUpsert) {
+		s.UpdatePostedOn()
+	})
+}
+
+// ClearPostedOn clears the value of the "posted_on" field.
+func (u *JobUpsertOne) ClearPostedOn() *JobUpsertOne {
+	return u.Update(func(s *JobUpsert) {
+		s.ClearPostedOn()
+	})
+}
+
+// SetScrapedAt sets the "scraped_at" field.
+func (u *JobUpsertOne) SetScrapedAt(v time.Time) *JobUpsertOne {
+	return u.Update(func(s *JobUpsert) {
+		s.SetScrapedAt(v)
+	})
+}
+
+// UpdateScrapedAt sets the "scraped_at" field to the value that was provided on create.
+func (u *JobUpsertOne) UpdateScrapedAt() *JobUpsertOne {
+	return u.Update(func(s *JobUpsert) {
+		s.UpdateScrapedAt()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *JobUpsertOne) SetStatus(v job.Status) *JobUpsertOne {
+	return u.Update(func(s *JobUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *JobUpsertOne) UpdateStatus() *JobUpsertOne {
+	return u.Update(func(s *JobUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetNotes sets the "notes" field.
+func (u *JobUpsertOne) SetNotes(v string) *JobUpsertOne {
+	return u.Update(func(s *JobUpsert) {
+		s.SetNotes(v)
+	})
+}
+
+// UpdateNotes sets the "notes" field to the value that was provided on create.
+func (u *JobUpsertOne) UpdateNotes() *JobUpsertOne {
+	return u.Update(func(s *JobUpsert) {
+		s.UpdateNotes()
+	})
+}
+
+// ClearNotes clears the value of the "notes" field.
+func (u *JobUpsertOne) ClearNotes() *JobUpsertOne {
+	return u.Update(func(s *JobUpsert) {
+		s.ClearNotes()
+	})
+}
+
+// Exec executes the query.
+func (u *JobUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for JobCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *JobUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *JobUpsertOne) ID(ctx context.Context) (id int, err error) {
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *JobUpsertOne) IDX(ctx context.Context) int {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // JobCreateBulk is the builder for creating many Job entities in bulk.
 type JobCreateBulk struct {
 	config
 	err      error
 	builders []*JobCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the Job entities in the database.
@@ -325,6 +898,7 @@ func (_c *JobCreateBulk) Save(ctx context.Context) ([]*Job, error) {
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -375,6 +949,341 @@ func (_c *JobCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *JobCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.Job.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.JobUpsert) {
+//			SetTitle(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *JobCreateBulk) OnConflict(opts ...sql.ConflictOption) *JobUpsertBulk {
+	_c.conflict = opts
+	return &JobUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.Job.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *JobCreateBulk) OnConflictColumns(columns ...string) *JobUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &JobUpsertBulk{
+		create: _c,
+	}
+}
+
+// JobUpsertBulk is the builder for "upsert"-ing
+// a bulk of Job nodes.
+type JobUpsertBulk struct {
+	create *JobCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.Job.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//		).
+//		Exec(ctx)
+func (u *JobUpsertBulk) UpdateNewValues() *JobUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.Job.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *JobUpsertBulk) Ignore() *JobUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *JobUpsertBulk) DoNothing() *JobUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the JobCreateBulk.OnConflict
+// documentation for more info.
+func (u *JobUpsertBulk) Update(set func(*JobUpsert)) *JobUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&JobUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetTitle sets the "title" field.
+func (u *JobUpsertBulk) SetTitle(v string) *JobUpsertBulk {
+	return u.Update(func(s *JobUpsert) {
+		s.SetTitle(v)
+	})
+}
+
+// UpdateTitle sets the "title" field to the value that was provided on create.
+func (u *JobUpsertBulk) UpdateTitle() *JobUpsertBulk {
+	return u.Update(func(s *JobUpsert) {
+		s.UpdateTitle()
+	})
+}
+
+// SetCompany sets the "company" field.
+func (u *JobUpsertBulk) SetCompany(v string) *JobUpsertBulk {
+	return u.Update(func(s *JobUpsert) {
+		s.SetCompany(v)
+	})
+}
+
+// UpdateCompany sets the "company" field to the value that was provided on create.
+func (u *JobUpsertBulk) UpdateCompany() *JobUpsertBulk {
+	return u.Update(func(s *JobUpsert) {
+		s.UpdateCompany()
+	})
+}
+
+// SetLocation sets the "location" field.
+func (u *JobUpsertBulk) SetLocation(v string) *JobUpsertBulk {
+	return u.Update(func(s *JobUpsert) {
+		s.SetLocation(v)
+	})
+}
+
+// UpdateLocation sets the "location" field to the value that was provided on create.
+func (u *JobUpsertBulk) UpdateLocation() *JobUpsertBulk {
+	return u.Update(func(s *JobUpsert) {
+		s.UpdateLocation()
+	})
+}
+
+// ClearLocation clears the value of the "location" field.
+func (u *JobUpsertBulk) ClearLocation() *JobUpsertBulk {
+	return u.Update(func(s *JobUpsert) {
+		s.ClearLocation()
+	})
+}
+
+// SetSalary sets the "salary" field.
+func (u *JobUpsertBulk) SetSalary(v string) *JobUpsertBulk {
+	return u.Update(func(s *JobUpsert) {
+		s.SetSalary(v)
+	})
+}
+
+// UpdateSalary sets the "salary" field to the value that was provided on create.
+func (u *JobUpsertBulk) UpdateSalary() *JobUpsertBulk {
+	return u.Update(func(s *JobUpsert) {
+		s.UpdateSalary()
+	})
+}
+
+// ClearSalary clears the value of the "salary" field.
+func (u *JobUpsertBulk) ClearSalary() *JobUpsertBulk {
+	return u.Update(func(s *JobUpsert) {
+		s.ClearSalary()
+	})
+}
+
+// SetEmploymentType sets the "employment_type" field.
+func (u *JobUpsertBulk) SetEmploymentType(v string) *JobUpsertBulk {
+	return u.Update(func(s *JobUpsert) {
+		s.SetEmploymentType(v)
+	})
+}
+
+// UpdateEmploymentType sets the "employment_type" field to the value that was provided on create.
+func (u *JobUpsertBulk) UpdateEmploymentType() *JobUpsertBulk {
+	return u.Update(func(s *JobUpsert) {
+		s.UpdateEmploymentType()
+	})
+}
+
+// ClearEmploymentType clears the value of the "employment_type" field.
+func (u *JobUpsertBulk) ClearEmploymentType() *JobUpsertBulk {
+	return u.Update(func(s *JobUpsert) {
+		s.ClearEmploymentType()
+	})
+}
+
+// SetURL sets the "url" field.
+func (u *JobUpsertBulk) SetURL(v string) *JobUpsertBulk {
+	return u.Update(func(s *JobUpsert) {
+		s.SetURL(v)
+	})
+}
+
+// UpdateURL sets the "url" field to the value that was provided on create.
+func (u *JobUpsertBulk) UpdateURL() *JobUpsertBulk {
+	return u.Update(func(s *JobUpsert) {
+		s.UpdateURL()
+	})
+}
+
+// SetSource sets the "source" field.
+func (u *JobUpsertBulk) SetSource(v string) *JobUpsertBulk {
+	return u.Update(func(s *JobUpsert) {
+		s.SetSource(v)
+	})
+}
+
+// UpdateSource sets the "source" field to the value that was provided on create.
+func (u *JobUpsertBulk) UpdateSource() *JobUpsertBulk {
+	return u.Update(func(s *JobUpsert) {
+		s.UpdateSource()
+	})
+}
+
+// SetDescription sets the "description" field.
+func (u *JobUpsertBulk) SetDescription(v string) *JobUpsertBulk {
+	return u.Update(func(s *JobUpsert) {
+		s.SetDescription(v)
+	})
+}
+
+// UpdateDescription sets the "description" field to the value that was provided on create.
+func (u *JobUpsertBulk) UpdateDescription() *JobUpsertBulk {
+	return u.Update(func(s *JobUpsert) {
+		s.UpdateDescription()
+	})
+}
+
+// ClearDescription clears the value of the "description" field.
+func (u *JobUpsertBulk) ClearDescription() *JobUpsertBulk {
+	return u.Update(func(s *JobUpsert) {
+		s.ClearDescription()
+	})
+}
+
+// SetDescriptionHTML sets the "description_html" field.
+func (u *JobUpsertBulk) SetDescriptionHTML(v string) *JobUpsertBulk {
+	return u.Update(func(s *JobUpsert) {
+		s.SetDescriptionHTML(v)
+	})
+}
+
+// UpdateDescriptionHTML sets the "description_html" field to the value that was provided on create.
+func (u *JobUpsertBulk) UpdateDescriptionHTML() *JobUpsertBulk {
+	return u.Update(func(s *JobUpsert) {
+		s.UpdateDescriptionHTML()
+	})
+}
+
+// ClearDescriptionHTML clears the value of the "description_html" field.
+func (u *JobUpsertBulk) ClearDescriptionHTML() *JobUpsertBulk {
+	return u.Update(func(s *JobUpsert) {
+		s.ClearDescriptionHTML()
+	})
+}
+
+// SetPostedOn sets the "posted_on" field.
+func (u *JobUpsertBulk) SetPostedOn(v time.Time) *JobUpsertBulk {
+	return u.Update(func(s *JobUpsert) {
+		s.SetPostedOn(v)
+	})
+}
+
+// UpdatePostedOn sets the "posted_on" field to the value that was provided on create.
+func (u *JobUpsertBulk) UpdatePostedOn() *JobUpsertBulk {
+	return u.Update(func(s *JobUpsert) {
+		s.UpdatePostedOn()
+	})
+}
+
+// ClearPostedOn clears the value of the "posted_on" field.
+func (u *JobUpsertBulk) ClearPostedOn() *JobUpsertBulk {
+	return u.Update(func(s *JobUpsert) {
+		s.ClearPostedOn()
+	})
+}
+
+// SetScrapedAt sets the "scraped_at" field.
+func (u *JobUpsertBulk) SetScrapedAt(v time.Time) *JobUpsertBulk {
+	return u.Update(func(s *JobUpsert) {
+		s.SetScrapedAt(v)
+	})
+}
+
+// UpdateScrapedAt sets the "scraped_at" field to the value that was provided on create.
+func (u *JobUpsertBulk) UpdateScrapedAt() *JobUpsertBulk {
+	return u.Update(func(s *JobUpsert) {
+		s.UpdateScrapedAt()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *JobUpsertBulk) SetStatus(v job.Status) *JobUpsertBulk {
+	return u.Update(func(s *JobUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *JobUpsertBulk) UpdateStatus() *JobUpsertBulk {
+	return u.Update(func(s *JobUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetNotes sets the "notes" field.
+func (u *JobUpsertBulk) SetNotes(v string) *JobUpsertBulk {
+	return u.Update(func(s *JobUpsert) {
+		s.SetNotes(v)
+	})
+}
+
+// UpdateNotes sets the "notes" field to the value that was provided on create.
+func (u *JobUpsertBulk) UpdateNotes() *JobUpsertBulk {
+	return u.Update(func(s *JobUpsert) {
+		s.UpdateNotes()
+	})
+}
+
+// ClearNotes clears the value of the "notes" field.
+func (u *JobUpsertBulk) ClearNotes() *JobUpsertBulk {
+	return u.Update(func(s *JobUpsert) {
+		s.ClearNotes()
+	})
+}
+
+// Exec executes the query.
+func (u *JobUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the JobCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for JobCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *JobUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

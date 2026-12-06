@@ -3,6 +3,7 @@ package sites
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"regexp"
@@ -149,4 +150,42 @@ func setDescription(j *scraper.Job, raw string) {
 		return
 	}
 	j.Description, j.DescriptionHTML = &text, &safe
+}
+
+// Company is one ATS board: Slug is the board id in the ATS URL, Name the display name.
+type Company struct{ Slug, Name string }
+
+var (
+	nonTechTitle = regexp.MustCompile(`(?i)\b(sales|solutions|account\w*|recruit\w*|marketing|customer|support|supply chain|martech|strategist|field engineering|docs|data cent(er|re)s?|legal|community|compliance|grc|outcomes)\b`)
+	techTitle    = regexp.MustCompile(`(?i)\b(engineer\w*|developer|software|sre|devops|data|machine learning|ml|ai|security|infrastructure|platform|front-?end|back-?end|full-?stack|mobile|ios|android|qa)\b`)
+)
+
+// isTechRole reports whether a job title looks like an engineering/data/ML role.
+func isTechRole(title string) bool {
+	return !nonTechTitle.MatchString(title) && techTitle.MatchString(title)
+}
+
+// scrapeCompanies runs fetch for each company sequentially, keeping only tech
+// roles. A failing company is skipped and reported in the joined error; the
+// jobs from the others are still returned.
+func scrapeCompanies(ctx context.Context, source string, companies []Company, fetch func(context.Context, Company) ([]scraper.Job, error)) ([]scraper.Job, error) {
+	var jobs []scraper.Job
+	var errs []error
+	for _, c := range companies {
+		if ctx.Err() != nil {
+			errs = append(errs, ctx.Err())
+			break
+		}
+		got, err := fetch(ctx, c)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("%s/%s: %w", source, c.Slug, err))
+			continue
+		}
+		for _, j := range got {
+			if isTechRole(j.Title) {
+				jobs = append(jobs, j)
+			}
+		}
+	}
+	return jobs, errors.Join(errs...)
 }

@@ -1,8 +1,12 @@
 package sites
 
 import (
+	"context"
+	"errors"
+	"strings"
 	"testing"
 
+	"github.com/anujpunekar20/carrier/internal/scraper"
 	"go.akshayshah.org/attest"
 )
 
@@ -71,4 +75,60 @@ func TestFixMojibake(t *testing.T) {
 	for in, want := range cases {
 		attest.Equal(t, fixMojibake(in), want, attest.Sprint(in))
 	}
+}
+
+func TestIsTechRole(t *testing.T) {
+	cases := map[string]bool{
+		"Senior Software Engineer": true, "Data Engineer": true, "Engineering Manager, Payments": true,
+		"ML Researcher": true, "AI Engineer": true, "iOS Developer": true, "Site Reliability Engineer (SRE)": true,
+		"Security Engineer": true, "Full-Stack Developer": true, "DevOps Engineer": true,
+		"Sales Engineer": false, "Solutions Engineer": false, "Customer Support Engineer": false,
+		"Account Executive": false, "Technical Recruiter": false, "Email Marketing Manager": false,
+		"Maintenance Technician": false, "": false,
+		"Supply Chain Delivery Manager, Data Center Power & Cooling OFE": false, "Sr. MarTech Platform Strategist, Integrated Programs": false,
+		"Manager, Field Engineering (Greater China)": false, "Docs Lead, Platform": false,
+		"Community Engagement Manager, Data Centers (Ohio)": false, "Director, Infrastructure Lease Accounting": false,
+		"AI Outcomes Manager": false, "Security Risk & Compliance Lead": false,
+		"Commercial Legal Specialist, Technical AI Implementation": false,
+	}
+	for title, want := range cases {
+		attest.Equal(t, isTechRole(title), want, attest.Sprintf("%q", title))
+	}
+}
+
+func TestScrapeCompanies(t *testing.T) {
+	fetch := func(_ context.Context, c Company) ([]scraper.Job, error) {
+		if c.Slug == "bad" {
+			return nil, errors.New("unexpected status 404")
+		}
+		return []scraper.Job{
+			{Title: "Backend Engineer", Company: c.Name, URL: "u/" + c.Slug},
+			{Title: "Account Executive", Company: c.Name, URL: "u2/" + c.Slug},
+		}, nil
+	}
+	t.Run("PartialFailure", func(t *testing.T) {
+		jobs, err := scrapeCompanies(context.Background(), "greenhouse",
+			[]Company{{Slug: "good", Name: "Good"}, {Slug: "bad", Name: "Bad"}}, fetch)
+		attest.Equal(t, len(jobs), 1) // non-tech filtered, bad company skipped
+		attest.Equal(t, jobs[0].URL, "u/good")
+		attest.Error(t, err)
+		attest.True(t, strings.Contains(err.Error(), "greenhouse/bad"))
+	})
+	t.Run("AllOK", func(t *testing.T) {
+		jobs, err := scrapeCompanies(context.Background(), "greenhouse",
+			[]Company{{Slug: "good", Name: "Good"}}, fetch)
+		attest.Ok(t, err)
+		attest.Equal(t, len(jobs), 1)
+	})
+	t.Run("Cancelled", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		calls := 0
+		jobs, err := scrapeCompanies(ctx, "greenhouse",
+			[]Company{{Slug: "a"}, {Slug: "b"}, {Slug: "c"}},
+			func(context.Context, Company) ([]scraper.Job, error) { calls++; return nil, nil })
+		attest.Equal(t, calls, 0)
+		attest.Equal(t, len(jobs), 0)
+		attest.True(t, errors.Is(err, context.Canceled), attest.Sprint("want context.Canceled"))
+	})
 }

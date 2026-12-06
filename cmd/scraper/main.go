@@ -47,6 +47,9 @@ func main() {
 		sites.DefaultHimalayas(),
 		sites.DefaultArbeitnow(),
 		sites.DefaultWorkingNomads(),
+		sites.DefaultGreenhouse(),
+		sites.DefaultLever(),
+		sites.DefaultAshby(),
 	)
 
 	runner.RunAll(ctx)

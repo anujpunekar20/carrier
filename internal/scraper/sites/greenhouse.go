@@ -25,6 +25,10 @@ func NewGreenhouse(client *http.Client, baseURL string, companies []Company) *Gr
 // DefaultGreenhouse returns a production-ready scraper.
 func DefaultGreenhouse() *Greenhouse {
 	return NewGreenhouse(&http.Client{Timeout: 30 * time.Second}, "https://boards-api.greenhouse.io", []Company{
+		// India engineering hubs (verified 2026-12-07)
+		{"rubrik", "Rubrik"}, {"purestorage", "Pure Storage"}, {"zscaler", "Zscaler"},
+		{"okta", "Okta"}, {"highradius", "HighRadius"}, {"inmobi", "InMobi"},
+		{"truefoundry", "TrueFoundry"}, {"netskope", "Netskope"},
 		{"stripe", "Stripe"}, {"airbnb", "Airbnb"}, {"cloudflare", "Cloudflare"},
 		{"datadog", "Datadog"}, {"figma", "Figma"}, {"discord", "Discord"},
 		{"gitlab", "GitLab"}, {"reddit", "Reddit"}, {"dropbox", "Dropbox"},

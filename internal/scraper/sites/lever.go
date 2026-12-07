@@ -25,6 +25,10 @@ func NewLever(client *http.Client, baseURL string, companies []Company) *Lever {
 // DefaultLever returns a production-ready scraper.
 func DefaultLever() *Lever {
 	return NewLever(&http.Client{Timeout: 30 * time.Second}, "https://api.lever.co", []Company{
+		// India (verified 2026-12-07)
+		{Slug: "meesho", Name: "Meesho"}, {Slug: "zeta", Name: "Zeta"},
+		{Slug: "paytm", Name: "Paytm"}, {Slug: "mindtickle", Name: "Mindtickle"},
+		{Slug: "cred", Name: "CRED"}, {Slug: "fampay", Name: "FamPay"},
 		{Slug: "spotify", Name: "Spotify"}, {Slug: "palantir", Name: "Palantir"},
 		{Slug: "zoox", Name: "Zoox"}, {Slug: "matchgroup", Name: "Match Group"},
 		{Slug: "outreach", Name: "Outreach"}, {Slug: "ro", Name: "Ro"},

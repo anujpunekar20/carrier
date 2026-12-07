@@ -30,6 +30,9 @@ func NewAshby(client *http.Client, baseURL string, companies []Company) *Ashby {
 // DefaultAshby returns a production-ready scraper.
 func DefaultAshby() *Ashby {
 	return NewAshby(&http.Client{Timeout: 30 * time.Second}, "https://api.ashbyhq.com", []Company{
+		// India (verified 2026-12-07)
+		{Slug: "sarvam", Name: "Sarvam AI"}, {Slug: "tekion", Name: "Tekion"},
+		{Slug: "atlan", Name: "Atlan"},
 		{Slug: "openai", Name: "OpenAI"}, {Slug: "notion", Name: "Notion"},
 		{Slug: "linear", Name: "Linear"}, {Slug: "ramp", Name: "Ramp"},
 		{Slug: "supabase", Name: "Supabase"}, {Slug: "posthog", Name: "PostHog"},

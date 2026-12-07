@@ -1,4 +1,5 @@
 import { listJobs } from '$lib/api';
+import type { ListJobsParams } from '$lib/types';
 import type { PageLoad } from './$types';
 
 export const load: PageLoad = async ({ url, fetch }) => {
@@ -8,6 +9,7 @@ export const load: PageLoad = async ({ url, fetch }) => {
 		region: url.searchParams.get('region') ?? undefined,
 		senior: url.searchParams.get('senior') ?? undefined, // 'show' to include senior roles
 		source: url.searchParams.get('source') ?? undefined,
+		status: (url.searchParams.get('status') ?? undefined) as ListJobsParams['status'],
 		employment_type: url.searchParams.get('employment_type') ?? undefined,
 		page: Number(url.searchParams.get('page') ?? 1),
 		limit: 20

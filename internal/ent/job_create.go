@@ -11,6 +11,7 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/anujpunekar20/carrier/internal/ent/application"
 	"github.com/anujpunekar20/carrier/internal/ent/job"
 )
 
@@ -164,32 +165,19 @@ func (_c *JobCreate) SetNillableSenior(v *bool) *JobCreate {
 	return _c
 }
 
-// SetStatus sets the "status" field.
-func (_c *JobCreate) SetStatus(v job.Status) *JobCreate {
-	_c.mutation.SetStatus(v)
+// AddApplicationIDs adds the "applications" edge to the Application entity by IDs.
+func (_c *JobCreate) AddApplicationIDs(ids ...int) *JobCreate {
+	_c.mutation.AddApplicationIDs(ids...)
 	return _c
 }
 
-// SetNillableStatus sets the "status" field if the given value is not nil.
-func (_c *JobCreate) SetNillableStatus(v *job.Status) *JobCreate {
-	if v != nil {
-		_c.SetStatus(*v)
+// AddApplications adds the "applications" edges to the Application entity.
+func (_c *JobCreate) AddApplications(v ...*Application) *JobCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
 	}
-	return _c
-}
-
-// SetNotes sets the "notes" field.
-func (_c *JobCreate) SetNotes(v string) *JobCreate {
-	_c.mutation.SetNotes(v)
-	return _c
-}
-
-// SetNillableNotes sets the "notes" field if the given value is not nil.
-func (_c *JobCreate) SetNillableNotes(v *string) *JobCreate {
-	if v != nil {
-		_c.SetNotes(*v)
-	}
-	return _c
+	return _c.AddApplicationIDs(ids...)
 }
 
 // Mutation returns the JobMutation object of the builder.
@@ -231,10 +219,6 @@ func (_c *JobCreate) defaults() {
 		v := job.DefaultSenior
 		_c.mutation.SetSenior(v)
 	}
-	if _, ok := _c.mutation.Status(); !ok {
-		v := job.DefaultStatus
-		_c.mutation.SetStatus(v)
-	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -256,14 +240,6 @@ func (_c *JobCreate) check() error {
 	}
 	if _, ok := _c.mutation.Senior(); !ok {
 		return &ValidationError{Name: "senior", err: errors.New(`ent: missing required field "Job.senior"`)}
-	}
-	if _, ok := _c.mutation.Status(); !ok {
-		return &ValidationError{Name: "status", err: errors.New(`ent: missing required field "Job.status"`)}
-	}
-	if v, ok := _c.mutation.Status(); ok {
-		if err := job.StatusValidator(v); err != nil {
-			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "Job.status": %w`, err)}
-		}
 	}
 	return nil
 }
@@ -344,13 +320,21 @@ func (_c *JobCreate) createSpec() (*Job, *sqlgraph.CreateSpec) {
 		_spec.SetField(job.FieldSenior, field.TypeBool, value)
 		_node.Senior = value
 	}
-	if value, ok := _c.mutation.Status(); ok {
-		_spec.SetField(job.FieldStatus, field.TypeEnum, value)
-		_node.Status = value
-	}
-	if value, ok := _c.mutation.Notes(); ok {
-		_spec.SetField(job.FieldNotes, field.TypeString, value)
-		_node.Notes = value
+	if nodes := _c.mutation.ApplicationsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   job.ApplicationsTable,
+			Columns: []string{job.ApplicationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(application.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
 }
@@ -599,36 +583,6 @@ func (u *JobUpsert) SetSenior(v bool) *JobUpsert {
 // UpdateSenior sets the "senior" field to the value that was provided on create.
 func (u *JobUpsert) UpdateSenior() *JobUpsert {
 	u.SetExcluded(job.FieldSenior)
-	return u
-}
-
-// SetStatus sets the "status" field.
-func (u *JobUpsert) SetStatus(v job.Status) *JobUpsert {
-	u.Set(job.FieldStatus, v)
-	return u
-}
-
-// UpdateStatus sets the "status" field to the value that was provided on create.
-func (u *JobUpsert) UpdateStatus() *JobUpsert {
-	u.SetExcluded(job.FieldStatus)
-	return u
-}
-
-// SetNotes sets the "notes" field.
-func (u *JobUpsert) SetNotes(v string) *JobUpsert {
-	u.Set(job.FieldNotes, v)
-	return u
-}
-
-// UpdateNotes sets the "notes" field to the value that was provided on create.
-func (u *JobUpsert) UpdateNotes() *JobUpsert {
-	u.SetExcluded(job.FieldNotes)
-	return u
-}
-
-// ClearNotes clears the value of the "notes" field.
-func (u *JobUpsert) ClearNotes() *JobUpsert {
-	u.SetNull(job.FieldNotes)
 	return u
 }
 
@@ -900,41 +854,6 @@ func (u *JobUpsertOne) SetSenior(v bool) *JobUpsertOne {
 func (u *JobUpsertOne) UpdateSenior() *JobUpsertOne {
 	return u.Update(func(s *JobUpsert) {
 		s.UpdateSenior()
-	})
-}
-
-// SetStatus sets the "status" field.
-func (u *JobUpsertOne) SetStatus(v job.Status) *JobUpsertOne {
-	return u.Update(func(s *JobUpsert) {
-		s.SetStatus(v)
-	})
-}
-
-// UpdateStatus sets the "status" field to the value that was provided on create.
-func (u *JobUpsertOne) UpdateStatus() *JobUpsertOne {
-	return u.Update(func(s *JobUpsert) {
-		s.UpdateStatus()
-	})
-}
-
-// SetNotes sets the "notes" field.
-func (u *JobUpsertOne) SetNotes(v string) *JobUpsertOne {
-	return u.Update(func(s *JobUpsert) {
-		s.SetNotes(v)
-	})
-}
-
-// UpdateNotes sets the "notes" field to the value that was provided on create.
-func (u *JobUpsertOne) UpdateNotes() *JobUpsertOne {
-	return u.Update(func(s *JobUpsert) {
-		s.UpdateNotes()
-	})
-}
-
-// ClearNotes clears the value of the "notes" field.
-func (u *JobUpsertOne) ClearNotes() *JobUpsertOne {
-	return u.Update(func(s *JobUpsert) {
-		s.ClearNotes()
 	})
 }
 
@@ -1370,41 +1289,6 @@ func (u *JobUpsertBulk) SetSenior(v bool) *JobUpsertBulk {
 func (u *JobUpsertBulk) UpdateSenior() *JobUpsertBulk {
 	return u.Update(func(s *JobUpsert) {
 		s.UpdateSenior()
-	})
-}
-
-// SetStatus sets the "status" field.
-func (u *JobUpsertBulk) SetStatus(v job.Status) *JobUpsertBulk {
-	return u.Update(func(s *JobUpsert) {
-		s.SetStatus(v)
-	})
-}
-
-// UpdateStatus sets the "status" field to the value that was provided on create.
-func (u *JobUpsertBulk) UpdateStatus() *JobUpsertBulk {
-	return u.Update(func(s *JobUpsert) {
-		s.UpdateStatus()
-	})
-}
-
-// SetNotes sets the "notes" field.
-func (u *JobUpsertBulk) SetNotes(v string) *JobUpsertBulk {
-	return u.Update(func(s *JobUpsert) {
-		s.SetNotes(v)
-	})
-}
-
-// UpdateNotes sets the "notes" field to the value that was provided on create.
-func (u *JobUpsertBulk) UpdateNotes() *JobUpsertBulk {
-	return u.Update(func(s *JobUpsert) {
-		s.UpdateNotes()
-	})
-}
-
-// ClearNotes clears the value of the "notes" field.
-func (u *JobUpsertBulk) ClearNotes() *JobUpsertBulk {
-	return u.Update(func(s *JobUpsert) {
-		s.ClearNotes()
 	})
 }
 

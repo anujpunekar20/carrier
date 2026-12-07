@@ -36,10 +36,16 @@ func main() {
 		log.Fatalf("failed to run migrations: %v", err)
 	}
 
+	u, err := services.NewUserService(client).EnsureUser(context.Background(), "local@carrier.local")
+	if err != nil {
+		log.Fatalf("failed to ensure local user: %v", err)
+	}
+
 	svc := services.NewJobService(client)
 	handler := handlers.NewJobHandler(svc)
 	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
 	middleware.Register(app)
+	app.Use(middleware.LocalUser(u.ID)) // Phase D replaces this with session auth
 	routes.Register(app, handler)
 
 	go func() {

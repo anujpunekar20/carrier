@@ -12,9 +12,20 @@ export interface Job {
 	/** Sanitized server-side (bluemonday) — safe for {@html}. */
 	description_html?: string;
 	posted_on?: string;
-	status?: 'saved' | 'applied' | 'interview' | 'offer' | 'rejected';
-	notes?: string;
+	edges?: { applications?: Application[] };
 }
+
+export type AppStatus = 'saved' | 'applied' | 'interview' | 'offer' | 'rejected';
+
+export interface Application {
+	id: number;
+	status: AppStatus;
+	notes?: string;
+	user_id: number;
+	job_id: number;
+}
+
+export const applicationOf = (j: Job) => j.edges?.applications?.[0];
 
 export interface ListJobsResult {
 	jobs: Job[];
@@ -31,6 +42,7 @@ export interface ListJobsParams {
 	hide_senior?: boolean;
 	employment_type?: string;
 	source?: string;
+	status?: '' | 'any' | AppStatus;
 	page?: number;
 	limit?: number;
 }

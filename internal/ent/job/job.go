@@ -3,9 +3,8 @@
 package job
 
 import (
-	"fmt"
-
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 )
 
 const (
@@ -39,12 +38,17 @@ const (
 	FieldRegion = "region"
 	// FieldSenior holds the string denoting the senior field in the database.
 	FieldSenior = "senior"
-	// FieldStatus holds the string denoting the status field in the database.
-	FieldStatus = "status"
-	// FieldNotes holds the string denoting the notes field in the database.
-	FieldNotes = "notes"
+	// EdgeApplications holds the string denoting the applications edge name in mutations.
+	EdgeApplications = "applications"
 	// Table holds the table name of the job in the database.
 	Table = "jobs"
+	// ApplicationsTable is the table that holds the applications relation/edge.
+	ApplicationsTable = "applications"
+	// ApplicationsInverseTable is the table name for the Application entity.
+	// It exists in this package in order to avoid circular dependency with the "application" package.
+	ApplicationsInverseTable = "applications"
+	// ApplicationsColumn is the table column denoting the applications relation/edge.
+	ApplicationsColumn = "job_id"
 )
 
 // Columns holds all SQL columns for job fields.
@@ -63,8 +67,6 @@ var Columns = []string{
 	FieldScrapedAt,
 	FieldRegion,
 	FieldSenior,
-	FieldStatus,
-	FieldNotes,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -81,35 +83,6 @@ var (
 	// DefaultSenior holds the default value on creation for the "senior" field.
 	DefaultSenior bool
 )
-
-// Status defines the type for the "status" enum field.
-type Status string
-
-// StatusSaved is the default value of the Status enum.
-const DefaultStatus = StatusSaved
-
-// Status values.
-const (
-	StatusSaved     Status = "saved"
-	StatusApplied   Status = "applied"
-	StatusInterview Status = "interview"
-	StatusOffer     Status = "offer"
-	StatusRejected  Status = "rejected"
-)
-
-func (s Status) String() string {
-	return string(s)
-}
-
-// StatusValidator is a validator for the "status" field enum values. It is called by the builders before save.
-func StatusValidator(s Status) error {
-	switch s {
-	case StatusSaved, StatusApplied, StatusInterview, StatusOffer, StatusRejected:
-		return nil
-	default:
-		return fmt.Errorf("job: invalid enum value for status field: %q", s)
-	}
-}
 
 // OrderOption defines the ordering options for the Job queries.
 type OrderOption func(*sql.Selector)
@@ -184,12 +157,23 @@ func BySenior(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldSenior, opts...).ToFunc()
 }
 
-// ByStatus orders the results by the status field.
-func ByStatus(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldStatus, opts...).ToFunc()
+// ByApplicationsCount orders the results by applications count.
+func ByApplicationsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newApplicationsStep(), opts...)
+	}
 }
 
-// ByNotes orders the results by the notes field.
-func ByNotes(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldNotes, opts...).ToFunc()
+// ByApplications orders the results by applications terms.
+func ByApplications(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newApplicationsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+func newApplicationsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ApplicationsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, ApplicationsTable, ApplicationsColumn),
+	)
 }

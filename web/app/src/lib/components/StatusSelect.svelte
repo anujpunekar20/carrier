@@ -1,17 +1,23 @@
 <script lang="ts">
-	import type { Job } from '$lib/types';
-	import { updateJob } from '$lib/api';
+	import type { AppStatus, Application } from '$lib/types';
+	import { saveApplication } from '$lib/api';
 
-	let { job }: { job: Job } = $props();
+	let {
+		jobId,
+		application,
+		onchange
+	}: { jobId: number; application: Application; onchange: (a: Application) => void } = $props();
 
-	let status = $state(job.status ?? 'saved');
+	// svelte-ignore state_referenced_locally
+	let status = $state<AppStatus>(application.status);
 	let message = $state('');
 
 	async function handleChange() {
 		try {
-			await updateJob(job.id, { status });
+			onchange(await saveApplication(jobId, { status }));
 			message = 'Saved';
 		} catch {
+			status = application.status;
 			message = 'Failed to save';
 		}
 		setTimeout(() => (message = ''), 2000);

@@ -1,4 +1,4 @@
-import type { Job, ListJobsParams, ListJobsResult } from './types';
+import type { AppStatus, Application, Job, ListJobsParams, ListJobsResult } from './types';
 
 const BASE = '/api/v1';
 
@@ -35,15 +35,19 @@ export function getJob(id: number, fetchFn: Fetch = fetch): Promise<Job> {
 	return request<Job>(fetchFn, `/jobs/${id}`);
 }
 
-export function updateJob(
+export function saveApplication(
 	id: number,
-	patch: { status?: Job['status']; notes?: string }
-): Promise<Job> {
-	return request<Job>(fetch, `/jobs/${id}`, {
-		method: 'PATCH',
+	body: { status?: AppStatus; notes?: string }
+): Promise<Application> {
+	return request<Application>(fetch, `/jobs/${id}/application`, {
+		method: 'PUT',
 		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify(patch)
+		body: JSON.stringify(body)
 	});
+}
+
+export function deleteApplication(id: number): Promise<void> {
+	return request<void>(fetch, `/jobs/${id}/application`, { method: 'DELETE' });
 }
 
 export function deleteJob(id: number): Promise<void> {

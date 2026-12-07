@@ -1,17 +1,22 @@
 <script lang="ts">
-	import type { Job } from '$lib/types';
-	import { updateJob } from '$lib/api';
+	import type { Application } from '$lib/types';
+	import { saveApplication } from '$lib/api';
 
-	let { job }: { job: Job } = $props();
+	let {
+		jobId,
+		application,
+		onchange
+	}: { jobId: number; application: Application; onchange: (a: Application) => void } = $props();
 
-	let notes = $state(job.notes ?? '');
+	// svelte-ignore state_referenced_locally
+	let notes = $state(application.notes ?? '');
 	let message = $state('');
 	let saving = $state(false);
 
 	async function handleSave() {
 		saving = true;
 		try {
-			await updateJob(job.id, { notes });
+			onchange(await saveApplication(jobId, { notes }));
 			message = 'Saved';
 		} catch {
 			message = 'Failed to save';
@@ -27,10 +32,12 @@
 		id="notes"
 		bind:value={notes}
 		rows={4}
+		maxlength="5000"
 		placeholder="Add notes about this application…"
 		class="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
 	></textarea>
 	<div class="flex items-center gap-3">
+		<span class="text-xs text-gray-400">{[...notes].length}/5000</span>
 		<button
 			onclick={handleSave}
 			disabled={saving}

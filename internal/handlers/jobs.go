@@ -5,10 +5,13 @@ import (
 	"strconv"
 
 	"github.com/anujpunekar20/carrier/internal/ent"
-	"github.com/anujpunekar20/carrier/internal/ent/job"
+	"github.com/anujpunekar20/carrier/internal/ent/application"
 	"github.com/anujpunekar20/carrier/internal/services"
 	"github.com/gofiber/fiber/v3"
 )
+
+// currentUserID is the single read point for the authenticated user.
+func currentUserID(c fiber.Ctx) int { return fiber.Locals[int](c, "user_id") }
 
 type JobHandler struct {
 	service *services.JobService
@@ -25,13 +28,14 @@ func (h *JobHandler) ListJobs(c fiber.Ctx) error {
 		Location:       c.Query("location"),
 		EmploymentType: c.Query("employment_type"),
 		Source:         c.Query("source"),
+		Status:         c.Query("status"),
 		Region:         c.Query("region"),
 		HideSenior:     fiber.Query[bool](c, "hide_senior"),
 		Page:           fiber.Query[int](c, "page", 1),
 		Limit:          fiber.Query[int](c, "limit", 20),
 	}
 
-	result, err := h.service.ListJobs(c.Context(), params)
+	result, err := h.service.ListJobs(c.Context(), currentUserID(c), params)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
 			"error": "internal server error",
@@ -48,7 +52,7 @@ func (h *JobHandler) GetJob(c fiber.Ctx) error {
 		})
 	}
 
-	j, err := h.service.GetJob(c.Context(), id)
+	j, err := h.service.GetJob(c.Context(), currentUserID(c), id)
 	if err != nil {
 		if ent.IsNotFound(err) {
 			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
@@ -96,43 +100,6 @@ func (h *JobHandler) CreateJob(c fiber.Ctx) error {
 	return c.Status(fiber.StatusCreated).JSON(j)
 }
 
-func (h *JobHandler) UpdateJob(c fiber.Ctx) error {
-	id, err := strconv.Atoi(c.Params("id"))
-	if err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "invalid id",
-		})
-	}
-
-	var input services.UpdateJobInput
-	if err := c.Bind().JSON(&input); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "invalid request body",
-		})
-	}
-
-	if input.Status != nil {
-		if err := job.StatusValidator(*input.Status); err != nil {
-			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-				"error": "status must be one of: saved, applied, interview, offer, rejected",
-			})
-		}
-	}
-
-	j, err := h.service.UpdateJob(c.Context(), id, input)
-	if err != nil {
-		if ent.IsNotFound(err) {
-			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
-				"error": "job not found",
-			})
-		}
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "internal server error",
-		})
-	}
-	return c.JSON(j)
-}
-
 func (h *JobHandler) DeleteJob(c fiber.Ctx) error {
 	id, err := strconv.Atoi(c.Params("id"))
 	if err != nil {
@@ -150,6 +117,51 @@ func (h *JobHandler) DeleteJob(c fiber.Ctx) error {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
 			"error": "internal server error",
 		})
+	}
+	return c.SendStatus(fiber.StatusNoContent)
+}
+
+func (h *JobHandler) SaveApplication(c fiber.Ctx) error {
+	id, err := strconv.Atoi(c.Params("id"))
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid id"})
+	}
+
+	var in services.ApplicationInput
+	if len(c.Body()) > 0 {
+		if err := c.Bind().JSON(&in); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid request body"})
+		}
+	}
+	if in.Status != nil && application.StatusValidator(*in.Status) != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "status must be one of: saved, applied, interview, offer, rejected",
+		})
+	}
+
+	a, err := h.service.UpsertApplication(c.Context(), currentUserID(c), id, in)
+	if err != nil {
+		switch {
+		case ent.IsNotFound(err), ent.IsConstraintError(err):
+			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "job not found"})
+		case ent.IsValidationError(err):
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "notes must be at most 5000 characters"})
+		}
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "internal server error"})
+	}
+	return c.JSON(a)
+}
+
+func (h *JobHandler) DeleteApplication(c fiber.Ctx) error {
+	id, err := strconv.Atoi(c.Params("id"))
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid id"})
+	}
+	if err := h.service.DeleteApplication(c.Context(), currentUserID(c), id); err != nil {
+		if ent.IsNotFound(err) {
+			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "application not found"})
+		}
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "internal server error"})
 	}
 	return c.SendStatus(fiber.StatusNoContent)
 }

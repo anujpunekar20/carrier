@@ -7,11 +7,13 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/anujpunekar20/carrier/internal/ent"
 	"github.com/anujpunekar20/carrier/internal/handlers"
+	"github.com/anujpunekar20/carrier/internal/middleware"
 	"github.com/anujpunekar20/carrier/internal/routes"
 	"github.com/anujpunekar20/carrier/internal/services"
 	"github.com/anujpunekar20/carrier/internal/testutil"
@@ -25,10 +27,15 @@ func setup(t *testing.T) (*fiber.App, *ent.Client) {
 	t.Helper()
 
 	client := testutil.NewClient(t)
+	u, err := services.NewUserService(client).EnsureUser(t.Context(), "test@carrier.local")
+	if err != nil {
+		t.Fatalf("ensure user: %v", err)
+	}
 	svc := services.NewJobService(client)
 	handler := handlers.NewJobHandler(svc)
 
 	app := fiber.New()
+	app.Use(middleware.LocalUser(u.ID))
 	routes.Register(app, handler)
 
 	return app, client
@@ -152,6 +159,29 @@ func TestJobHandlers(t *testing.T) {
 			attest.Equal(t, result.Jobs[0].Company, "Infosys")
 		})
 
+		t.Run("status param", func(t *testing.T) {
+			app, client := setup(t)
+			j := seed(t, client, "Engineer", "Google", "NYC", "x")
+			seed(t, client, "Designer", "Apple", "SF", "x")
+			attest.Equal(t, do(t, app, http.MethodPut, fmt.Sprintf("/api/v1/jobs/%d/application", j.ID), map[string]any{}).StatusCode, http.StatusOK)
+
+			var result services.ListJobsResult
+			decode(t, do(t, app, http.MethodGet, "/api/v1/jobs/list?status=any", nil), &result)
+			attest.Equal(t, result.Total, 1)
+		})
+
+		t.Run("edge only for current user", func(t *testing.T) {
+			app, client := setup(t)
+			j := seed(t, client, "Engineer", "Google", "NYC", "x")
+			other := client.User.Create().SetEmail("other@x.com").SaveX(t.Context())
+			client.Application.Create().SetUserID(other.ID).SetJobID(j.ID).SaveX(t.Context())
+
+			var result services.ListJobsResult
+			decode(t, do(t, app, http.MethodGet, "/api/v1/jobs/list", nil), &result)
+			attest.Equal(t, len(result.Jobs), 1)
+			attest.Equal(t, len(result.Jobs[0].Edges.Applications), 0)
+		})
+
 		t.Run("pagination", func(t *testing.T) {
 			app, client := setup(t)
 			for i := range 5 {
@@ -179,6 +209,23 @@ func TestJobHandlers(t *testing.T) {
 			var got ent.Job
 			decode(t, resp, &got)
 			attest.Equal(t, got.ID, j.ID)
+		})
+
+		t.Run("includes application", func(t *testing.T) {
+			app, client := setup(t)
+			j := seed(t, client, "Engineer", "Google", "NYC", "x")
+			do(t, app, http.MethodPut, fmt.Sprintf("/api/v1/jobs/%d/application", j.ID), map[string]any{})
+
+			var got ent.Job
+			decode(t, do(t, app, http.MethodGet, fmt.Sprintf("/api/v1/jobs/%d", j.ID), nil), &got)
+			attest.Equal(t, len(got.Edges.Applications), 1)
+			attest.Equal(t, string(got.Edges.Applications[0].Status), "saved")
+		})
+
+		t.Run("PATCH removed", func(t *testing.T) {
+			app, _ := setup(t)
+			resp := do(t, app, http.MethodPatch, "/api/v1/jobs/1", map[string]any{"status": "applied"})
+			attest.NotEqual(t, resp.StatusCode, http.StatusOK)
 		})
 
 		t.Run("not found", func(t *testing.T) {
@@ -253,68 +300,76 @@ func TestJobHandlers(t *testing.T) {
 		})
 	})
 
-	t.Run("UpdateJob", func(t *testing.T) {
-		t.Run("update status", func(t *testing.T) {
+	t.Run("SaveApplication", func(t *testing.T) {
+		put := func(t *testing.T, app *fiber.App, id any, body any) (int, string) {
+			t.Helper()
+			resp := do(t, app, http.MethodPut, fmt.Sprintf("/api/v1/jobs/%v/application", id), body)
+			var m map[string]any
+			decode(t, resp, &m)
+			msg, _ := m["error"].(string)
+			if st, ok := m["status"].(string); ok {
+				msg = st
+			}
+			return resp.StatusCode, msg
+		}
+		t.Run("defaults to saved", func(t *testing.T) {
 			app, client := setup(t)
-			j := seed(t, client, "Engineer", "Google", "NYC", "linkedin")
-
-			resp := do(t, app, http.MethodPatch, fmt.Sprintf("/api/v1/jobs/%d", j.ID), map[string]any{
-				"status": "applied",
-			})
-			attest.Equal(t, resp.StatusCode, http.StatusOK)
-
-			var got ent.Job
-			decode(t, resp, &got)
-			attest.Equal(t, got.Status.String(), "applied")
+			j := seed(t, client, "E", "G", "N", "x")
+			code, st := put(t, app, j.ID, map[string]any{})
+			attest.Equal(t, code, http.StatusOK)
+			attest.Equal(t, st, "saved")
 		})
-
-		t.Run("update notes", func(t *testing.T) {
+		t.Run("status and notes", func(t *testing.T) {
 			app, client := setup(t)
-			j := seed(t, client, "Engineer", "Google", "NYC", "linkedin")
-
-			resp := do(t, app, http.MethodPatch, fmt.Sprintf("/api/v1/jobs/%d", j.ID), map[string]any{
-				"notes": "reached out to recruiter",
-			})
-			attest.Equal(t, resp.StatusCode, http.StatusOK)
-
-			var got ent.Job
-			decode(t, resp, &got)
-			attest.Equal(t, got.Notes, "reached out to recruiter")
+			j := seed(t, client, "E", "G", "N", "x")
+			code, st := put(t, app, j.ID, map[string]any{"status": "applied", "notes": "hi"})
+			attest.Equal(t, code, http.StatusOK)
+			attest.Equal(t, st, "applied")
 		})
-
-		t.Run("update status and notes together", func(t *testing.T) {
-			app, client := setup(t)
-			j := seed(t, client, "Engineer", "Google", "NYC", "linkedin")
-
-			resp := do(t, app, http.MethodPatch, fmt.Sprintf("/api/v1/jobs/%d", j.ID), map[string]any{
-				"status": "interview",
-				"notes":  "phone screen scheduled",
-			})
-			attest.Equal(t, resp.StatusCode, http.StatusOK)
-
-			var got ent.Job
-			decode(t, resp, &got)
-			attest.Equal(t, got.Status.String(), "interview")
-			attest.Equal(t, got.Notes, "phone screen scheduled")
-		})
-
 		t.Run("invalid status", func(t *testing.T) {
 			app, client := setup(t)
-			j := seed(t, client, "Engineer", "Google", "NYC", "linkedin")
-
-			resp := do(t, app, http.MethodPatch, fmt.Sprintf("/api/v1/jobs/%d", j.ID), map[string]any{
-				"status": "ghosted",
-			})
-			attest.Equal(t, resp.StatusCode, http.StatusBadRequest)
+			j := seed(t, client, "E", "G", "N", "x")
+			code, msg := put(t, app, j.ID, map[string]any{"status": "nope"})
+			attest.Equal(t, code, http.StatusBadRequest)
+			attest.Equal(t, msg, "status must be one of: saved, applied, interview, offer, rejected")
 		})
-
-		t.Run("not found", func(t *testing.T) {
+		t.Run("notes too long", func(t *testing.T) {
+			app, client := setup(t)
+			j := seed(t, client, "E", "G", "N", "x")
+			code, msg := put(t, app, j.ID, map[string]any{"notes": strings.Repeat("a", 5001)})
+			attest.Equal(t, code, http.StatusBadRequest)
+			attest.Equal(t, msg, "notes must be at most 5000 characters")
+		})
+		t.Run("notes counted in characters", func(t *testing.T) {
+			app, client := setup(t)
+			j := seed(t, client, "E", "G", "N", "x")
+			code, _ := put(t, app, j.ID, map[string]any{"notes": strings.Repeat("é", 5000)})
+			attest.Equal(t, code, http.StatusOK)
+		})
+		t.Run("unknown job", func(t *testing.T) {
 			app, _ := setup(t)
-			resp := do(t, app, http.MethodPatch, "/api/v1/jobs/9999", map[string]any{
-				"status": "applied",
-			})
-			attest.Equal(t, resp.StatusCode, http.StatusNotFound)
+			code, msg := put(t, app, 9999, map[string]any{})
+			attest.Equal(t, code, http.StatusNotFound)
+			attest.Equal(t, msg, "job not found")
 		})
+		t.Run("invalid id", func(t *testing.T) {
+			app, _ := setup(t)
+			code, _ := put(t, app, "abc", map[string]any{})
+			attest.Equal(t, code, http.StatusBadRequest)
+		})
+	})
+
+	t.Run("DeleteApplication", func(t *testing.T) {
+		app, client := setup(t)
+		j := seed(t, client, "E", "G", "N", "x")
+		path := fmt.Sprintf("/api/v1/jobs/%d/application", j.ID)
+		do(t, app, http.MethodPut, path, map[string]any{})
+		attest.Equal(t, do(t, app, http.MethodDelete, path, nil).StatusCode, http.StatusNoContent)
+		resp := do(t, app, http.MethodDelete, path, nil)
+		attest.Equal(t, resp.StatusCode, http.StatusNotFound)
+		var m map[string]string
+		decode(t, resp, &m)
+		attest.Equal(t, m["error"], "application not found")
 	})
 
 	t.Run("DeleteJob", func(t *testing.T) {

@@ -43,11 +43,28 @@ type Job struct {
 	Region string `json:"region,omitempty"`
 	// Senior holds the value of the "senior" field.
 	Senior bool `json:"senior,omitempty"`
-	// Status holds the value of the "status" field.
-	Status job.Status `json:"status,omitempty"`
-	// Notes holds the value of the "notes" field.
-	Notes        string `json:"notes,omitempty"`
+	// Edges holds the relations/edges for other nodes in the graph.
+	// The values are being populated by the JobQuery when eager-loading is set.
+	Edges        JobEdges `json:"edges"`
 	selectValues sql.SelectValues
+}
+
+// JobEdges holds the relations/edges for other nodes in the graph.
+type JobEdges struct {
+	// Applications holds the value of the applications edge.
+	Applications []*Application `json:"applications,omitempty"`
+	// loadedTypes holds the information for reporting if a
+	// type was loaded (or requested) in eager-loading or not.
+	loadedTypes [1]bool
+}
+
+// ApplicationsOrErr returns the Applications value or an error if the edge
+// was not loaded in eager-loading.
+func (e JobEdges) ApplicationsOrErr() ([]*Application, error) {
+	if e.loadedTypes[0] {
+		return e.Applications, nil
+	}
+	return nil, &NotLoadedError{edge: "applications"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -59,7 +76,7 @@ func (*Job) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case job.FieldID:
 			values[i] = new(sql.NullInt64)
-		case job.FieldTitle, job.FieldCompany, job.FieldLocation, job.FieldSalary, job.FieldEmploymentType, job.FieldURL, job.FieldSource, job.FieldDescription, job.FieldDescriptionHTML, job.FieldRegion, job.FieldStatus, job.FieldNotes:
+		case job.FieldTitle, job.FieldCompany, job.FieldLocation, job.FieldSalary, job.FieldEmploymentType, job.FieldURL, job.FieldSource, job.FieldDescription, job.FieldDescriptionHTML, job.FieldRegion:
 			values[i] = new(sql.NullString)
 		case job.FieldPostedOn, job.FieldScrapedAt:
 			values[i] = new(sql.NullTime)
@@ -163,18 +180,6 @@ func (_m *Job) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Senior = value.Bool
 			}
-		case job.FieldStatus:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field status", values[i])
-			} else if value.Valid {
-				_m.Status = job.Status(value.String)
-			}
-		case job.FieldNotes:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field notes", values[i])
-			} else if value.Valid {
-				_m.Notes = value.String
-			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -186,6 +191,11 @@ func (_m *Job) assignValues(columns []string, values []any) error {
 // This includes values selected through modifiers, order, etc.
 func (_m *Job) Value(name string) (ent.Value, error) {
 	return _m.selectValues.Get(name)
+}
+
+// QueryApplications queries the "applications" edge of the Job entity.
+func (_m *Job) QueryApplications() *ApplicationQuery {
+	return NewJobClient(_m.config).QueryApplications(_m)
 }
 
 // Update returns a builder for updating this Job.
@@ -251,12 +261,6 @@ func (_m *Job) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("senior=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Senior))
-	builder.WriteString(", ")
-	builder.WriteString("status=")
-	builder.WriteString(fmt.Sprintf("%v", _m.Status))
-	builder.WriteString(", ")
-	builder.WriteString("notes=")
-	builder.WriteString(_m.Notes)
 	builder.WriteByte(')')
 	return builder.String()
 }

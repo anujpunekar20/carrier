@@ -44,6 +44,8 @@ type JobMutation struct {
 	description_html *string
 	posted_on        *time.Time
 	scraped_at       *time.Time
+	region           *string
+	senior           *bool
 	status           *job.Status
 	notes            *string
 	clearedFields    map[string]struct{}
@@ -556,7 +558,7 @@ func (m *JobMutation) PostedOn() (r time.Time, exists bool) {
 // OldPostedOn returns the old "posted_on" field's value of the Job entity.
 // If the Job object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *JobMutation) OldPostedOn(ctx context.Context) (v time.Time, err error) {
+func (m *JobMutation) OldPostedOn(ctx context.Context) (v *time.Time, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldPostedOn is only allowed on UpdateOne operations")
 	}
@@ -622,6 +624,91 @@ func (m *JobMutation) OldScrapedAt(ctx context.Context) (v time.Time, err error)
 // ResetScrapedAt resets all changes to the "scraped_at" field.
 func (m *JobMutation) ResetScrapedAt() {
 	m.scraped_at = nil
+}
+
+// SetRegion sets the "region" field.
+func (m *JobMutation) SetRegion(s string) {
+	m.region = &s
+}
+
+// Region returns the value of the "region" field in the mutation.
+func (m *JobMutation) Region() (r string, exists bool) {
+	v := m.region
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRegion returns the old "region" field's value of the Job entity.
+// If the Job object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *JobMutation) OldRegion(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRegion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRegion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRegion: %w", err)
+	}
+	return oldValue.Region, nil
+}
+
+// ClearRegion clears the value of the "region" field.
+func (m *JobMutation) ClearRegion() {
+	m.region = nil
+	m.clearedFields[job.FieldRegion] = struct{}{}
+}
+
+// RegionCleared returns if the "region" field was cleared in this mutation.
+func (m *JobMutation) RegionCleared() bool {
+	_, ok := m.clearedFields[job.FieldRegion]
+	return ok
+}
+
+// ResetRegion resets all changes to the "region" field.
+func (m *JobMutation) ResetRegion() {
+	m.region = nil
+	delete(m.clearedFields, job.FieldRegion)
+}
+
+// SetSenior sets the "senior" field.
+func (m *JobMutation) SetSenior(b bool) {
+	m.senior = &b
+}
+
+// Senior returns the value of the "senior" field in the mutation.
+func (m *JobMutation) Senior() (r bool, exists bool) {
+	v := m.senior
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSenior returns the old "senior" field's value of the Job entity.
+// If the Job object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *JobMutation) OldSenior(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSenior is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSenior requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSenior: %w", err)
+	}
+	return oldValue.Senior, nil
+}
+
+// ResetSenior resets all changes to the "senior" field.
+func (m *JobMutation) ResetSenior() {
+	m.senior = nil
 }
 
 // SetStatus sets the "status" field.
@@ -743,7 +830,7 @@ func (m *JobMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *JobMutation) Fields() []string {
-	fields := make([]string, 0, 13)
+	fields := make([]string, 0, 15)
 	if m.title != nil {
 		fields = append(fields, job.FieldTitle)
 	}
@@ -776,6 +863,12 @@ func (m *JobMutation) Fields() []string {
 	}
 	if m.scraped_at != nil {
 		fields = append(fields, job.FieldScrapedAt)
+	}
+	if m.region != nil {
+		fields = append(fields, job.FieldRegion)
+	}
+	if m.senior != nil {
+		fields = append(fields, job.FieldSenior)
 	}
 	if m.status != nil {
 		fields = append(fields, job.FieldStatus)
@@ -813,6 +906,10 @@ func (m *JobMutation) Field(name string) (ent.Value, bool) {
 		return m.PostedOn()
 	case job.FieldScrapedAt:
 		return m.ScrapedAt()
+	case job.FieldRegion:
+		return m.Region()
+	case job.FieldSenior:
+		return m.Senior()
 	case job.FieldStatus:
 		return m.Status()
 	case job.FieldNotes:
@@ -848,6 +945,10 @@ func (m *JobMutation) OldField(ctx context.Context, name string) (ent.Value, err
 		return m.OldPostedOn(ctx)
 	case job.FieldScrapedAt:
 		return m.OldScrapedAt(ctx)
+	case job.FieldRegion:
+		return m.OldRegion(ctx)
+	case job.FieldSenior:
+		return m.OldSenior(ctx)
 	case job.FieldStatus:
 		return m.OldStatus(ctx)
 	case job.FieldNotes:
@@ -938,6 +1039,20 @@ func (m *JobMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetScrapedAt(v)
 		return nil
+	case job.FieldRegion:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRegion(v)
+		return nil
+	case job.FieldSenior:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSenior(v)
+		return nil
 	case job.FieldStatus:
 		v, ok := value.(job.Status)
 		if !ok {
@@ -1000,6 +1115,9 @@ func (m *JobMutation) ClearedFields() []string {
 	if m.FieldCleared(job.FieldPostedOn) {
 		fields = append(fields, job.FieldPostedOn)
 	}
+	if m.FieldCleared(job.FieldRegion) {
+		fields = append(fields, job.FieldRegion)
+	}
 	if m.FieldCleared(job.FieldNotes) {
 		fields = append(fields, job.FieldNotes)
 	}
@@ -1034,6 +1152,9 @@ func (m *JobMutation) ClearField(name string) error {
 		return nil
 	case job.FieldPostedOn:
 		m.ClearPostedOn()
+		return nil
+	case job.FieldRegion:
+		m.ClearRegion()
 		return nil
 	case job.FieldNotes:
 		m.ClearNotes()
@@ -1078,6 +1199,12 @@ func (m *JobMutation) ResetField(name string) error {
 		return nil
 	case job.FieldScrapedAt:
 		m.ResetScrapedAt()
+		return nil
+	case job.FieldRegion:
+		m.ResetRegion()
+		return nil
+	case job.FieldSenior:
+		m.ResetSenior()
 		return nil
 	case job.FieldStatus:
 		m.ResetStatus()

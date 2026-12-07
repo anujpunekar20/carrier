@@ -35,6 +35,10 @@ const (
 	FieldPostedOn = "posted_on"
 	// FieldScrapedAt holds the string denoting the scraped_at field in the database.
 	FieldScrapedAt = "scraped_at"
+	// FieldRegion holds the string denoting the region field in the database.
+	FieldRegion = "region"
+	// FieldSenior holds the string denoting the senior field in the database.
+	FieldSenior = "senior"
 	// FieldStatus holds the string denoting the status field in the database.
 	FieldStatus = "status"
 	// FieldNotes holds the string denoting the notes field in the database.
@@ -57,6 +61,8 @@ var Columns = []string{
 	FieldDescriptionHTML,
 	FieldPostedOn,
 	FieldScrapedAt,
+	FieldRegion,
+	FieldSenior,
 	FieldStatus,
 	FieldNotes,
 }
@@ -70,6 +76,11 @@ func ValidColumn(column string) bool {
 	}
 	return false
 }
+
+var (
+	// DefaultSenior holds the default value on creation for the "senior" field.
+	DefaultSenior bool
+)
 
 // Status defines the type for the "status" enum field.
 type Status string
@@ -161,6 +172,16 @@ func ByPostedOn(opts ...sql.OrderTermOption) OrderOption {
 // ByScrapedAt orders the results by the scraped_at field.
 func ByScrapedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldScrapedAt, opts...).ToFunc()
+}
+
+// ByRegion orders the results by the region field.
+func ByRegion(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRegion, opts...).ToFunc()
+}
+
+// BySenior orders the results by the senior field.
+func BySenior(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSenior, opts...).ToFunc()
 }
 
 // ByStatus orders the results by the status field.

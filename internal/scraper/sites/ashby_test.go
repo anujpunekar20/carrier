@@ -29,7 +29,7 @@ func TestAshby_Scrape(t *testing.T) {
 		jobs, err := sites.NewAshby(ts.Client(), ts.URL, linear).Scrape(context.Background())
 
 		attest.Ok(t, err)
-		attest.Equal(t, len(jobs), 2)
+		attest.Equal(t, len(jobs), 3) // the non-tech job is kept; the Runner filters it
 		attest.Equal(t, jobs[0].Title, "Senior / Staff Product Engineer")
 		attest.Equal(t, jobs[1].Title, "Product Engineer")
 		j := jobs[0]
@@ -65,6 +65,6 @@ func TestAshby_Scrape(t *testing.T) {
 		jobs, err := sites.NewAshby(ts.Client(), ts.URL, cs).Scrape(context.Background())
 
 		attest.Error(t, err)
-		attest.Equal(t, len(jobs), 2)
+		attest.Equal(t, len(jobs), 3) // the non-tech job is kept; the Runner filters it
 	})
 }

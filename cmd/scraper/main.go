@@ -43,7 +43,6 @@ func main() {
 		sites.DefaultHackerNews(),
 		sites.DefaultRemotive(),
 		sites.DefaultJobicy(),
-		sites.DefaultRemoteOK(),
 		sites.DefaultHimalayas(),
 		sites.DefaultArbeitnow(),
 		sites.DefaultWorkingNomads(),

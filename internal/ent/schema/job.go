@@ -22,8 +22,10 @@ func (Job) Fields() []ent.Field {
 		field.String("source"),
 		field.Text("description").Optional(),      // plain text: search + matching
 		field.Text("description_html").Optional(), // sanitized HTML: display only
-		field.Time("posted_on").Optional(),
+		field.Time("posted_on").Optional().Nillable(),
 		field.Time("scraped_at"),
+		field.String("region").Optional(), // "india", "remote" (unrestricted) or "": see scraper.Region
+		field.Bool("senior").Default(false),
 		field.Enum("status").
 			Values("saved", "applied", "interview", "offer", "rejected").
 			Default("saved"),

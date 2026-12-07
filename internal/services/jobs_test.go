@@ -54,7 +54,7 @@ func TestJobService(t *testing.T) {
 
 		attest.Equal(t, j.Location, "")
 		attest.Equal(t, j.Description, "")
-		attest.True(t, j.PostedOn.IsZero())
+		attest.Zero(t, j.PostedOn)
 		attest.Equal(t, j.Status, job.StatusSaved)
 	})
 
@@ -180,6 +180,31 @@ func TestJobService(t *testing.T) {
 			attest.Ok(t, err)
 			attest.Equal(t, titles(res.Jobs), c.want, attest.Sprint(c.name))
 			attest.Equal(t, res.Total, len(c.want), attest.Sprint(c.name))
+		}
+	})
+
+	t.Run("ListJobs/RegionAndSeniority", func(t *testing.T) {
+		svc := setup(t)
+		create(t, svc, services.CreateJobInput{Title: "Backend Engineer", Company: "A", Region: "india"})
+		create(t, svc, services.CreateJobInput{Title: "Senior Engineer", Company: "B", Region: "remote", Senior: true})
+		create(t, svc, services.CreateJobInput{Title: "SF Engineer", Company: "C"})
+
+		cases := []struct {
+			name string
+			p    services.ListJobsParams
+			want []string
+		}{
+			{"india", services.ListJobsParams{Region: "india"}, []string{"Backend Engineer"}},
+			{"remote", services.ListJobsParams{Region: "remote"}, []string{"Senior Engineer"}},
+			{"india_remote", services.ListJobsParams{Region: "india_remote"}, []string{"Backend Engineer", "Senior Engineer"}},
+			{"unknown region ignored", services.ListJobsParams{Region: "mars"}, []string{"Backend Engineer", "Senior Engineer", "SF Engineer"}},
+			{"hide senior", services.ListJobsParams{HideSenior: true}, []string{"Backend Engineer", "SF Engineer"}},
+			{"combined", services.ListJobsParams{Region: "india_remote", HideSenior: true}, []string{"Backend Engineer"}},
+		}
+		for _, c := range cases {
+			res, err := svc.ListJobs(t.Context(), c.p)
+			attest.Ok(t, err)
+			attest.Equal(t, titles(res.Jobs), c.want, attest.Sprint(c.name))
 		}
 	})
 

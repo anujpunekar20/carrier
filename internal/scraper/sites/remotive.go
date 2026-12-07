@@ -76,11 +76,7 @@ func (r *Remotive) Scrape(ctx context.Context) ([]scraper.Job, error) {
 			j.EmploymentType = &rj.JobType
 		}
 		setDescription(&j, rj.Description)
-		if rj.PublicationDate != "" {
-			if t, err := time.Parse(time.RFC3339, rj.PublicationDate); err == nil {
-				j.PostedOn = &t
-			}
-		}
+		j.PostedOn = parseTime(rj.PublicationDate)
 		jobs = append(jobs, j)
 	}
 	return jobs, nil

@@ -27,7 +27,7 @@ func TestGreenhouse_Scrape(t *testing.T) {
 		jobs, err := s.Scrape(context.Background())
 
 		attest.Ok(t, err)
-		attest.Equal(t, len(jobs), 2)
+		attest.Equal(t, len(jobs), 3) // the non-tech job is kept; the Runner filters it
 		j := jobs[0]
 		attest.Equal(t, j.Company, "Stripe")
 		attest.Equal(t, j.URL, "https://stripe.com/jobs/search?gh_jid=8383460")
@@ -47,6 +47,6 @@ func TestGreenhouse_Scrape(t *testing.T) {
 		jobs, err := s.Scrape(context.Background())
 
 		attest.Error(t, err)
-		attest.Equal(t, len(jobs), 2)
+		attest.Equal(t, len(jobs), 3) // the non-tech job is kept; the Runner filters it
 	})
 }

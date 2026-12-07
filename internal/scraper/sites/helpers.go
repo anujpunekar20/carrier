@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/anujpunekar20/carrier/internal/scraper"
@@ -155,18 +156,7 @@ func setDescription(j *scraper.Job, raw string) {
 // Company is one ATS board: Slug is the board id in the ATS URL, Name the display name.
 type Company struct{ Slug, Name string }
 
-var (
-	nonTechTitle = regexp.MustCompile(`(?i)\b(sales|solutions|account\w*|recruit\w*|marketing|customer|support|supply chain|martech|strategist|field engineering|docs|data cent(er|re)s?|legal|community|compliance|grc|outcomes)\b`)
-	techTitle    = regexp.MustCompile(`(?i)\b(engineer\w*|developer|software|sre|devops|data|machine learning|ml|ai|security|infrastructure|platform|front-?end|back-?end|full-?stack|mobile|ios|android|qa)\b`)
-)
-
-// isTechRole reports whether a job title looks like an engineering/data/ML role.
-func isTechRole(title string) bool {
-	return !nonTechTitle.MatchString(title) && techTitle.MatchString(title)
-}
-
-// scrapeCompanies runs fetch for each company sequentially, keeping only tech
-// roles. A failing company is skipped and reported in the joined error; the
+// scrapeCompanies runs fetch for each company sequentially. A failing company is skipped and reported in the joined error; the
 // jobs from the others are still returned.
 func scrapeCompanies(ctx context.Context, source string, companies []Company, fetch func(context.Context, Company) ([]scraper.Job, error)) ([]scraper.Job, error) {
 	var jobs []scraper.Job
@@ -181,11 +171,17 @@ func scrapeCompanies(ctx context.Context, source string, companies []Company, fe
 			errs = append(errs, fmt.Errorf("%s/%s: %w", source, c.Slug, err))
 			continue
 		}
-		for _, j := range got {
-			if isTechRole(j.Title) {
-				jobs = append(jobs, j)
-			}
-		}
+		jobs = append(jobs, got...)
 	}
 	return jobs, errors.Join(errs...)
+}
+
+// parseTime tries the date layouts job APIs use and returns nil if none match.
+func parseTime(s string) *time.Time {
+	for _, layout := range []string{time.RFC3339, "2006-01-02T15:04:05", "2006-01-02 15:04:05"} {
+		if t, err := time.Parse(layout, s); err == nil {
+			return &t
+		}
+	}
+	return nil
 }

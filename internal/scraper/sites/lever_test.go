@@ -28,7 +28,7 @@ func TestLever_Scrape(t *testing.T) {
 		jobs, err := sites.NewLever(ts.Client(), ts.URL, palantir).Scrape(context.Background())
 
 		attest.Ok(t, err)
-		attest.Equal(t, len(jobs), 2)
+		attest.Equal(t, len(jobs), 3) // the non-tech job is kept; the Runner filters it
 		attest.Equal(t, jobs[0].Title, "Backend Software Engineer - Data Connectors")
 		attest.Equal(t, jobs[1].Title, "Backend Software Engineer - Infrastructure, Foundations")
 		j := jobs[0]
@@ -67,6 +67,6 @@ func TestLever_Scrape(t *testing.T) {
 		jobs, err := sites.NewLever(ts.Client(), ts.URL, cs).Scrape(context.Background())
 
 		attest.Error(t, err)
-		attest.Equal(t, len(jobs), 2)
+		attest.Equal(t, len(jobs), 3) // the non-tech job is kept; the Runner filters it
 	})
 }

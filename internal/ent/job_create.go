@@ -136,6 +136,34 @@ func (_c *JobCreate) SetScrapedAt(v time.Time) *JobCreate {
 	return _c
 }
 
+// SetRegion sets the "region" field.
+func (_c *JobCreate) SetRegion(v string) *JobCreate {
+	_c.mutation.SetRegion(v)
+	return _c
+}
+
+// SetNillableRegion sets the "region" field if the given value is not nil.
+func (_c *JobCreate) SetNillableRegion(v *string) *JobCreate {
+	if v != nil {
+		_c.SetRegion(*v)
+	}
+	return _c
+}
+
+// SetSenior sets the "senior" field.
+func (_c *JobCreate) SetSenior(v bool) *JobCreate {
+	_c.mutation.SetSenior(v)
+	return _c
+}
+
+// SetNillableSenior sets the "senior" field if the given value is not nil.
+func (_c *JobCreate) SetNillableSenior(v *bool) *JobCreate {
+	if v != nil {
+		_c.SetSenior(*v)
+	}
+	return _c
+}
+
 // SetStatus sets the "status" field.
 func (_c *JobCreate) SetStatus(v job.Status) *JobCreate {
 	_c.mutation.SetStatus(v)
@@ -199,6 +227,10 @@ func (_c *JobCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *JobCreate) defaults() {
+	if _, ok := _c.mutation.Senior(); !ok {
+		v := job.DefaultSenior
+		_c.mutation.SetSenior(v)
+	}
 	if _, ok := _c.mutation.Status(); !ok {
 		v := job.DefaultStatus
 		_c.mutation.SetStatus(v)
@@ -221,6 +253,9 @@ func (_c *JobCreate) check() error {
 	}
 	if _, ok := _c.mutation.ScrapedAt(); !ok {
 		return &ValidationError{Name: "scraped_at", err: errors.New(`ent: missing required field "Job.scraped_at"`)}
+	}
+	if _, ok := _c.mutation.Senior(); !ok {
+		return &ValidationError{Name: "senior", err: errors.New(`ent: missing required field "Job.senior"`)}
 	}
 	if _, ok := _c.mutation.Status(); !ok {
 		return &ValidationError{Name: "status", err: errors.New(`ent: missing required field "Job.status"`)}
@@ -295,11 +330,19 @@ func (_c *JobCreate) createSpec() (*Job, *sqlgraph.CreateSpec) {
 	}
 	if value, ok := _c.mutation.PostedOn(); ok {
 		_spec.SetField(job.FieldPostedOn, field.TypeTime, value)
-		_node.PostedOn = value
+		_node.PostedOn = &value
 	}
 	if value, ok := _c.mutation.ScrapedAt(); ok {
 		_spec.SetField(job.FieldScrapedAt, field.TypeTime, value)
 		_node.ScrapedAt = value
+	}
+	if value, ok := _c.mutation.Region(); ok {
+		_spec.SetField(job.FieldRegion, field.TypeString, value)
+		_node.Region = value
+	}
+	if value, ok := _c.mutation.Senior(); ok {
+		_spec.SetField(job.FieldSenior, field.TypeBool, value)
+		_node.Senior = value
 	}
 	if value, ok := _c.mutation.Status(); ok {
 		_spec.SetField(job.FieldStatus, field.TypeEnum, value)
@@ -526,6 +569,36 @@ func (u *JobUpsert) SetScrapedAt(v time.Time) *JobUpsert {
 // UpdateScrapedAt sets the "scraped_at" field to the value that was provided on create.
 func (u *JobUpsert) UpdateScrapedAt() *JobUpsert {
 	u.SetExcluded(job.FieldScrapedAt)
+	return u
+}
+
+// SetRegion sets the "region" field.
+func (u *JobUpsert) SetRegion(v string) *JobUpsert {
+	u.Set(job.FieldRegion, v)
+	return u
+}
+
+// UpdateRegion sets the "region" field to the value that was provided on create.
+func (u *JobUpsert) UpdateRegion() *JobUpsert {
+	u.SetExcluded(job.FieldRegion)
+	return u
+}
+
+// ClearRegion clears the value of the "region" field.
+func (u *JobUpsert) ClearRegion() *JobUpsert {
+	u.SetNull(job.FieldRegion)
+	return u
+}
+
+// SetSenior sets the "senior" field.
+func (u *JobUpsert) SetSenior(v bool) *JobUpsert {
+	u.Set(job.FieldSenior, v)
+	return u
+}
+
+// UpdateSenior sets the "senior" field to the value that was provided on create.
+func (u *JobUpsert) UpdateSenior() *JobUpsert {
+	u.SetExcluded(job.FieldSenior)
 	return u
 }
 
@@ -792,6 +865,41 @@ func (u *JobUpsertOne) SetScrapedAt(v time.Time) *JobUpsertOne {
 func (u *JobUpsertOne) UpdateScrapedAt() *JobUpsertOne {
 	return u.Update(func(s *JobUpsert) {
 		s.UpdateScrapedAt()
+	})
+}
+
+// SetRegion sets the "region" field.
+func (u *JobUpsertOne) SetRegion(v string) *JobUpsertOne {
+	return u.Update(func(s *JobUpsert) {
+		s.SetRegion(v)
+	})
+}
+
+// UpdateRegion sets the "region" field to the value that was provided on create.
+func (u *JobUpsertOne) UpdateRegion() *JobUpsertOne {
+	return u.Update(func(s *JobUpsert) {
+		s.UpdateRegion()
+	})
+}
+
+// ClearRegion clears the value of the "region" field.
+func (u *JobUpsertOne) ClearRegion() *JobUpsertOne {
+	return u.Update(func(s *JobUpsert) {
+		s.ClearRegion()
+	})
+}
+
+// SetSenior sets the "senior" field.
+func (u *JobUpsertOne) SetSenior(v bool) *JobUpsertOne {
+	return u.Update(func(s *JobUpsert) {
+		s.SetSenior(v)
+	})
+}
+
+// UpdateSenior sets the "senior" field to the value that was provided on create.
+func (u *JobUpsertOne) UpdateSenior() *JobUpsertOne {
+	return u.Update(func(s *JobUpsert) {
+		s.UpdateSenior()
 	})
 }
 
@@ -1227,6 +1335,41 @@ func (u *JobUpsertBulk) SetScrapedAt(v time.Time) *JobUpsertBulk {
 func (u *JobUpsertBulk) UpdateScrapedAt() *JobUpsertBulk {
 	return u.Update(func(s *JobUpsert) {
 		s.UpdateScrapedAt()
+	})
+}
+
+// SetRegion sets the "region" field.
+func (u *JobUpsertBulk) SetRegion(v string) *JobUpsertBulk {
+	return u.Update(func(s *JobUpsert) {
+		s.SetRegion(v)
+	})
+}
+
+// UpdateRegion sets the "region" field to the value that was provided on create.
+func (u *JobUpsertBulk) UpdateRegion() *JobUpsertBulk {
+	return u.Update(func(s *JobUpsert) {
+		s.UpdateRegion()
+	})
+}
+
+// ClearRegion clears the value of the "region" field.
+func (u *JobUpsertBulk) ClearRegion() *JobUpsertBulk {
+	return u.Update(func(s *JobUpsert) {
+		s.ClearRegion()
+	})
+}
+
+// SetSenior sets the "senior" field.
+func (u *JobUpsertBulk) SetSenior(v bool) *JobUpsertBulk {
+	return u.Update(func(s *JobUpsert) {
+		s.SetSenior(v)
+	})
+}
+
+// UpdateSenior sets the "senior" field to the value that was provided on create.
+func (u *JobUpsertBulk) UpdateSenior() *JobUpsertBulk {
+	return u.Update(func(s *JobUpsert) {
+		s.UpdateSenior()
 	})
 }
 

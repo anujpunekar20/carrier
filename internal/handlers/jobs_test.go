@@ -137,6 +137,21 @@ func TestJobHandlers(t *testing.T) {
 			attest.Equal(t, result.Jobs[0].Company, "Google")
 		})
 
+		t.Run("region and hide_senior params", func(t *testing.T) {
+			app, client := setup(t)
+			j1 := seed(t, client, "Engineer", "Infosys", "Pune", "lever")
+			j2 := seed(t, client, "Senior Engineer", "Zomato", "Delhi", "lever")
+			seed(t, client, "Engineer", "Google", "NYC", "lever")
+			client.Job.UpdateOne(j1).SetRegion("india").SaveX(t.Context())
+			client.Job.UpdateOne(j2).SetRegion("india").SetSenior(true).SaveX(t.Context())
+
+			resp := do(t, app, http.MethodGet, "/api/v1/jobs/list?region=india&hide_senior=true", nil)
+			var result services.ListJobsResult
+			decode(t, resp, &result)
+			attest.Equal(t, result.Total, 1)
+			attest.Equal(t, result.Jobs[0].Company, "Infosys")
+		})
+
 		t.Run("pagination", func(t *testing.T) {
 			app, client := setup(t)
 			for i := range 5 {

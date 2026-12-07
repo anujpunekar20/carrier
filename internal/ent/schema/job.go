@@ -2,6 +2,8 @@ package schema
 
 import (
 	"entgo.io/ent"
+	"entgo.io/ent/dialect/entsql"
+	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 )
 
@@ -26,9 +28,12 @@ func (Job) Fields() []ent.Field {
 		field.Time("scraped_at"),
 		field.String("region").Optional(), // "india", "remote" (unrestricted) or "": see scraper.Region
 		field.Bool("senior").Default(false),
-		field.Enum("status").
-			Values("saved", "applied", "interview", "offer", "rejected").
-			Default("saved"),
-		field.Text("notes").Optional(),
+	}
+}
+
+func (Job) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.To("applications", Application.Type).
+			Annotations(entsql.OnDelete(entsql.Cascade)),
 	}
 }

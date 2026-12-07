@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/anujpunekar20/carrier/internal/ent"
+	"github.com/anujpunekar20/carrier/internal/ent/application"
 	"github.com/anujpunekar20/carrier/internal/ent/job"
 	"github.com/anujpunekar20/carrier/internal/scraper"
 	"github.com/anujpunekar20/carrier/internal/services"
@@ -57,7 +58,6 @@ func TestRunner_SavesNewJobs(t *testing.T) {
 	for _, j := range jobs {
 		attest.Equal(t, j.Source, "test-source")
 		attest.False(t, j.ScrapedAt.IsZero())
-		attest.Equal(t, j.Status, job.StatusSaved) // default status
 	}
 }
 
@@ -92,7 +92,9 @@ func TestRunner_RefreshesScrapedFieldsButPreservesUserEdits(t *testing.T) {
 
 	// user tracks the job
 	j := client.Job.Query().OnlyX(t.Context())
-	client.Job.UpdateOneID(j.ID).SetStatus(job.StatusApplied).SetNotes("called them").SaveX(t.Context())
+	u := client.User.Create().SetEmail("a@x").SaveX(t.Context())
+	client.Application.Create().SetUserID(u.ID).SetJobID(j.ID).
+		SetStatus(application.StatusApplied).SetNotes("called them").SaveX(t.Context())
 
 	// source changes the posting
 	newText, newHTML := "new text", "<p>new text</p>"
@@ -101,8 +103,9 @@ func TestRunner_RefreshesScrapedFieldsButPreservesUserEdits(t *testing.T) {
 	runner.RunAll(t.Context())
 
 	got := client.Job.GetX(t.Context(), j.ID)
-	attest.Equal(t, got.Status, job.StatusApplied) // user data preserved
-	attest.Equal(t, got.Notes, "called them")
+	app := client.Application.Query().OnlyX(t.Context()) // user data preserved
+	attest.Equal(t, app.Status, application.StatusApplied)
+	attest.Equal(t, app.Notes, "called them")
 	attest.Equal(t, got.Title, "Senior Engineer") // scraped data refreshed
 	attest.Equal(t, got.Description, "new text")
 	attest.Equal(t, got.DescriptionHTML, "<p>new text</p>")
@@ -164,18 +167,22 @@ func TestRunner_Filtering(t *testing.T) {
 	})
 
 	// stale inserts a row last scraped a day ago, as if from an earlier run.
-	stale := func(t *testing.T, client *ent.Client, url string, status job.Status) {
+	stale := func(t *testing.T, client *ent.Client, url string, withApp bool) {
 		t.Helper()
-		client.Job.Create().SetTitle("Old Engineer").SetCompany("Z").SetURL(url).
-			SetSource("src").SetScrapedAt(time.Now().Add(-24 * time.Hour)).SetStatus(status).
+		j := client.Job.Create().SetTitle("Old Engineer").SetCompany("Z").SetURL(url).
+			SetSource("src").SetScrapedAt(time.Now().Add(-24 * time.Hour)).
 			SaveX(t.Context())
+		if withApp {
+			u := client.User.Create().SetEmail(url).SaveX(t.Context())
+			client.Application.Create().SetUserID(u.ID).SetJobID(j.ID).SaveX(t.Context())
+		}
 	}
 	fresh := []scraper.Job{makeJob("Backend Engineer", "A", "https://x/1")}
 
 	t.Run("PrunesStaleOnCleanRun", func(t *testing.T) {
 		client, svc := setup(t)
-		stale(t, client, "https://x/gone", job.StatusSaved)
-		stale(t, client, "https://x/applied", job.StatusApplied)
+		stale(t, client, "https://x/gone", false)
+		stale(t, client, "https://x/applied", true)
 		scraper.NewRunner(svc, &stubScraper{name: "src", jobs: fresh}).RunAll(t.Context())
 
 		attest.False(t, client.Job.Query().Where(job.URL("https://x/gone")).ExistX(t.Context()))
@@ -185,7 +192,7 @@ func TestRunner_Filtering(t *testing.T) {
 
 	t.Run("KeepsStaleOnScrapeError", func(t *testing.T) {
 		client, svc := setup(t)
-		stale(t, client, "https://x/gone", job.StatusSaved)
+		stale(t, client, "https://x/gone", false)
 		scraper.NewRunner(svc, &stubScraper{name: "src", jobs: fresh, err: errors.New("one company 404")}).RunAll(t.Context())
 
 		attest.True(t, client.Job.Query().Where(job.URL("https://x/gone")).ExistX(t.Context()))
@@ -193,7 +200,7 @@ func TestRunner_Filtering(t *testing.T) {
 
 	t.Run("PruneIsPerSource", func(t *testing.T) {
 		client, svc := setup(t)
-		stale(t, client, "https://x/gone", job.StatusSaved)
+		stale(t, client, "https://x/gone", false)
 		scraper.NewRunner(svc, &stubScraper{name: "other", jobs: fresh}).RunAll(t.Context())
 
 		attest.True(t, client.Job.Query().Where(job.URL("https://x/gone")).ExistX(t.Context()))

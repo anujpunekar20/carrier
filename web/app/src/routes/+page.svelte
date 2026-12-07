@@ -25,6 +25,7 @@
 		company: string;
 		region: string;
 		source: string;
+		status: string;
 		employment_type: string;
 		senior: string;
 	}) {
@@ -42,6 +43,7 @@
 		company={data.params.company}
 		region={data.params.region}
 		source={data.params.source}
+		status={data.params.status}
 		employment_type={data.params.employment_type}
 		senior={data.params.senior}
 		onchange={onFilter}

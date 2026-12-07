@@ -11,6 +11,7 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/anujpunekar20/carrier/internal/ent/application"
 	"github.com/anujpunekar20/carrier/internal/ent/job"
 	"github.com/anujpunekar20/carrier/internal/ent/predicate"
 )
@@ -252,43 +253,45 @@ func (_u *JobUpdate) SetNillableSenior(v *bool) *JobUpdate {
 	return _u
 }
 
-// SetStatus sets the "status" field.
-func (_u *JobUpdate) SetStatus(v job.Status) *JobUpdate {
-	_u.mutation.SetStatus(v)
+// AddApplicationIDs adds the "applications" edge to the Application entity by IDs.
+func (_u *JobUpdate) AddApplicationIDs(ids ...int) *JobUpdate {
+	_u.mutation.AddApplicationIDs(ids...)
 	return _u
 }
 
-// SetNillableStatus sets the "status" field if the given value is not nil.
-func (_u *JobUpdate) SetNillableStatus(v *job.Status) *JobUpdate {
-	if v != nil {
-		_u.SetStatus(*v)
+// AddApplications adds the "applications" edges to the Application entity.
+func (_u *JobUpdate) AddApplications(v ...*Application) *JobUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
 	}
-	return _u
-}
-
-// SetNotes sets the "notes" field.
-func (_u *JobUpdate) SetNotes(v string) *JobUpdate {
-	_u.mutation.SetNotes(v)
-	return _u
-}
-
-// SetNillableNotes sets the "notes" field if the given value is not nil.
-func (_u *JobUpdate) SetNillableNotes(v *string) *JobUpdate {
-	if v != nil {
-		_u.SetNotes(*v)
-	}
-	return _u
-}
-
-// ClearNotes clears the value of the "notes" field.
-func (_u *JobUpdate) ClearNotes() *JobUpdate {
-	_u.mutation.ClearNotes()
-	return _u
+	return _u.AddApplicationIDs(ids...)
 }
 
 // Mutation returns the JobMutation object of the builder.
 func (_u *JobUpdate) Mutation() *JobMutation {
 	return _u.mutation
+}
+
+// ClearApplications clears all "applications" edges to the Application entity.
+func (_u *JobUpdate) ClearApplications() *JobUpdate {
+	_u.mutation.ClearApplications()
+	return _u
+}
+
+// RemoveApplicationIDs removes the "applications" edge to Application entities by IDs.
+func (_u *JobUpdate) RemoveApplicationIDs(ids ...int) *JobUpdate {
+	_u.mutation.RemoveApplicationIDs(ids...)
+	return _u
+}
+
+// RemoveApplications removes "applications" edges to Application entities.
+func (_u *JobUpdate) RemoveApplications(v ...*Application) *JobUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveApplicationIDs(ids...)
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -318,20 +321,7 @@ func (_u *JobUpdate) ExecX(ctx context.Context) {
 	}
 }
 
-// check runs all checks and user-defined validators on the builder.
-func (_u *JobUpdate) check() error {
-	if v, ok := _u.mutation.Status(); ok {
-		if err := job.StatusValidator(v); err != nil {
-			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "Job.status": %w`, err)}
-		}
-	}
-	return nil
-}
-
 func (_u *JobUpdate) sqlSave(ctx context.Context) (_node int, err error) {
-	if err := _u.check(); err != nil {
-		return _node, err
-	}
 	_spec := sqlgraph.NewUpdateSpec(job.Table, job.Columns, sqlgraph.NewFieldSpec(job.FieldID, field.TypeInt))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
@@ -400,14 +390,50 @@ func (_u *JobUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.Senior(); ok {
 		_spec.SetField(job.FieldSenior, field.TypeBool, value)
 	}
-	if value, ok := _u.mutation.Status(); ok {
-		_spec.SetField(job.FieldStatus, field.TypeEnum, value)
+	if _u.mutation.ApplicationsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   job.ApplicationsTable,
+			Columns: []string{job.ApplicationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(application.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
 	}
-	if value, ok := _u.mutation.Notes(); ok {
-		_spec.SetField(job.FieldNotes, field.TypeString, value)
+	if nodes := _u.mutation.RemovedApplicationsIDs(); len(nodes) > 0 && !_u.mutation.ApplicationsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   job.ApplicationsTable,
+			Columns: []string{job.ApplicationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(application.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
 	}
-	if _u.mutation.NotesCleared() {
-		_spec.ClearField(job.FieldNotes, field.TypeString)
+	if nodes := _u.mutation.ApplicationsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   job.ApplicationsTable,
+			Columns: []string{job.ApplicationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(application.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -653,43 +679,45 @@ func (_u *JobUpdateOne) SetNillableSenior(v *bool) *JobUpdateOne {
 	return _u
 }
 
-// SetStatus sets the "status" field.
-func (_u *JobUpdateOne) SetStatus(v job.Status) *JobUpdateOne {
-	_u.mutation.SetStatus(v)
+// AddApplicationIDs adds the "applications" edge to the Application entity by IDs.
+func (_u *JobUpdateOne) AddApplicationIDs(ids ...int) *JobUpdateOne {
+	_u.mutation.AddApplicationIDs(ids...)
 	return _u
 }
 
-// SetNillableStatus sets the "status" field if the given value is not nil.
-func (_u *JobUpdateOne) SetNillableStatus(v *job.Status) *JobUpdateOne {
-	if v != nil {
-		_u.SetStatus(*v)
+// AddApplications adds the "applications" edges to the Application entity.
+func (_u *JobUpdateOne) AddApplications(v ...*Application) *JobUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
 	}
-	return _u
-}
-
-// SetNotes sets the "notes" field.
-func (_u *JobUpdateOne) SetNotes(v string) *JobUpdateOne {
-	_u.mutation.SetNotes(v)
-	return _u
-}
-
-// SetNillableNotes sets the "notes" field if the given value is not nil.
-func (_u *JobUpdateOne) SetNillableNotes(v *string) *JobUpdateOne {
-	if v != nil {
-		_u.SetNotes(*v)
-	}
-	return _u
-}
-
-// ClearNotes clears the value of the "notes" field.
-func (_u *JobUpdateOne) ClearNotes() *JobUpdateOne {
-	_u.mutation.ClearNotes()
-	return _u
+	return _u.AddApplicationIDs(ids...)
 }
 
 // Mutation returns the JobMutation object of the builder.
 func (_u *JobUpdateOne) Mutation() *JobMutation {
 	return _u.mutation
+}
+
+// ClearApplications clears all "applications" edges to the Application entity.
+func (_u *JobUpdateOne) ClearApplications() *JobUpdateOne {
+	_u.mutation.ClearApplications()
+	return _u
+}
+
+// RemoveApplicationIDs removes the "applications" edge to Application entities by IDs.
+func (_u *JobUpdateOne) RemoveApplicationIDs(ids ...int) *JobUpdateOne {
+	_u.mutation.RemoveApplicationIDs(ids...)
+	return _u
+}
+
+// RemoveApplications removes "applications" edges to Application entities.
+func (_u *JobUpdateOne) RemoveApplications(v ...*Application) *JobUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveApplicationIDs(ids...)
 }
 
 // Where appends a list predicates to the JobUpdate builder.
@@ -732,20 +760,7 @@ func (_u *JobUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
-// check runs all checks and user-defined validators on the builder.
-func (_u *JobUpdateOne) check() error {
-	if v, ok := _u.mutation.Status(); ok {
-		if err := job.StatusValidator(v); err != nil {
-			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "Job.status": %w`, err)}
-		}
-	}
-	return nil
-}
-
 func (_u *JobUpdateOne) sqlSave(ctx context.Context) (_node *Job, err error) {
-	if err := _u.check(); err != nil {
-		return _node, err
-	}
 	_spec := sqlgraph.NewUpdateSpec(job.Table, job.Columns, sqlgraph.NewFieldSpec(job.FieldID, field.TypeInt))
 	id, ok := _u.mutation.ID()
 	if !ok {
@@ -831,14 +846,50 @@ func (_u *JobUpdateOne) sqlSave(ctx context.Context) (_node *Job, err error) {
 	if value, ok := _u.mutation.Senior(); ok {
 		_spec.SetField(job.FieldSenior, field.TypeBool, value)
 	}
-	if value, ok := _u.mutation.Status(); ok {
-		_spec.SetField(job.FieldStatus, field.TypeEnum, value)
+	if _u.mutation.ApplicationsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   job.ApplicationsTable,
+			Columns: []string{job.ApplicationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(application.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
 	}
-	if value, ok := _u.mutation.Notes(); ok {
-		_spec.SetField(job.FieldNotes, field.TypeString, value)
+	if nodes := _u.mutation.RemovedApplicationsIDs(); len(nodes) > 0 && !_u.mutation.ApplicationsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   job.ApplicationsTable,
+			Columns: []string{job.ApplicationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(application.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
 	}
-	if _u.mutation.NotesCleared() {
-		_spec.ClearField(job.FieldNotes, field.TypeString)
+	if nodes := _u.mutation.ApplicationsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   job.ApplicationsTable,
+			Columns: []string{job.ApplicationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(application.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
 	_node = &Job{config: _u.config}
 	_spec.Assign = _node.assignValues

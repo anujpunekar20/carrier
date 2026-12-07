@@ -17,6 +17,7 @@
 		company: string;
 		region: string;
 		source: string;
+		status: string;
 		employment_type: string;
 		senior: string; // 'show' includes senior roles; '' hides them (default)
 	};
@@ -25,12 +26,13 @@
 		company = '',
 		region = '',
 		source = '',
+		status = '',
 		employment_type = '',
 		senior = '',
 		onchange
 	}: Partial<Filters> & { onchange: (filters: Filters) => void } = $props();
 
-	let f = $state({ company, region, source, employment_type, senior });
+	let f = $state({ company, region, source, status, employment_type, senior });
 
 	function emit() {
 		onchange({ ...f });
@@ -65,6 +67,15 @@
 		{#each sources as s (s)}
 			<option value={s}>{s}</option>
 		{/each}
+	</select>
+	<select bind:value={f.status} onchange={emit} aria-label="My jobs" class={field}>
+		<option value="">All jobs</option>
+		<option value="any">Any tracked</option>
+		<option value="saved">Saved</option>
+		<option value="applied">Applied</option>
+		<option value="interview">Interview</option>
+		<option value="offer">Offer</option>
+		<option value="rejected">Rejected</option>
 	</select>
 	<select bind:value={f.employment_type} onchange={emit} aria-label="Employment type" class={field}>
 		<option value="">All types</option>

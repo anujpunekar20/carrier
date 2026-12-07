@@ -1,9 +1,9 @@
 <script lang="ts">
-	import type { Job } from '$lib/types';
+	import type { AppStatus } from '$lib/types';
 
-	let { status }: { status?: Job['status'] } = $props();
+	let { status }: { status?: AppStatus } = $props();
 
-	const styles: Record<NonNullable<Job['status']>, string> = {
+	const styles: Record<AppStatus, string> = {
 		saved: 'bg-gray-100 text-gray-600',
 		applied: 'bg-blue-100 text-blue-700',
 		interview: 'bg-yellow-100 text-yellow-700',

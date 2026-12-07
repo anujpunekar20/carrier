@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/anujpunekar20/carrier/internal/ent"
+	"github.com/anujpunekar20/carrier/internal/ent/application"
 	"github.com/anujpunekar20/carrier/internal/ent/job"
 )
 
@@ -23,6 +24,7 @@ type ListJobsParams struct {
 	EmploymentType string
 	Source         string
 	Region         string // "india", "remote" or "india_remote"
+	Status         string // "" all, "any" (has an application for this user) or a status value
 	HideSenior     bool
 	Page           int
 	Limit          int
@@ -55,7 +57,7 @@ type CreateJobInput struct {
 	Senior bool   `json:"-"`
 }
 
-func (s *JobService) ListJobs(ctx context.Context, p ListJobsParams) (*ListJobsResult, error) {
+func (s *JobService) ListJobs(ctx context.Context, userID int, p ListJobsParams) (*ListJobsResult, error) {
 	if p.Limit <= 0 || p.Limit > 100 {
 		p.Limit = 20
 	}
@@ -92,6 +94,12 @@ func (s *JobService) ListJobs(ctx context.Context, p ListJobsParams) (*ListJobsR
 	if p.HideSenior {
 		q = q.Where(job.Senior(false))
 	}
+	switch {
+	case p.Status == "any":
+		q = q.Where(job.HasApplicationsWith(application.UserID(userID)))
+	case application.StatusValidator(application.Status(p.Status)) == nil:
+		q = q.Where(job.HasApplicationsWith(application.UserID(userID), application.StatusEQ(application.Status(p.Status))))
+	}
 
 	total, err := q.Clone().Count(ctx)
 	if err != nil {
@@ -100,6 +108,7 @@ func (s *JobService) ListJobs(ctx context.Context, p ListJobsParams) (*ListJobsR
 
 	jobs, err := q.
 		Order(job.ByID()).
+		WithApplications(forUser(userID)).
 		Offset((p.Page - 1) * p.Limit).
 		Limit(p.Limit).
 		All(ctx)
@@ -115,8 +124,13 @@ func (s *JobService) ListJobs(ctx context.Context, p ListJobsParams) (*ListJobsR
 	}, nil
 }
 
-func (s *JobService) GetJob(ctx context.Context, id int) (*ent.Job, error) {
-	return s.db.Job.Get(ctx, id)
+// forUser restricts eager-loaded applications to one user's.
+func forUser(userID int) func(*ent.ApplicationQuery) {
+	return func(q *ent.ApplicationQuery) { q.Where(application.UserID(userID)) }
+}
+
+func (s *JobService) GetJob(ctx context.Context, userID, id int) (*ent.Job, error) {
+	return s.db.Job.Query().Where(job.ID(id)).WithApplications(forUser(userID)).Only(ctx)
 }
 
 func (s *JobService) CreateJob(ctx context.Context, input CreateJobInput) (*ent.Job, error) {
@@ -124,7 +138,7 @@ func (s *JobService) CreateJob(ctx context.Context, input CreateJobInput) (*ent.
 }
 
 // UpsertScrapedJob inserts a job, or refreshes the scraped columns of the
-// existing row with the same URL. User-owned columns (status, notes) are never
+// existing row with the same URL. User-owned data lives in Application rows, which are never
 // touched, so re-scraping can't wipe someone's tracking data.
 // Returns created=true when the row is new.
 func (s *JobService) UpsertScrapedJob(ctx context.Context, input CreateJobInput) (created bool, err error) {
@@ -191,29 +205,13 @@ func (s *JobService) jobCreate(input CreateJobInput) *ent.JobCreate {
 }
 
 // DeleteStale removes a source's jobs not seen since before, i.e. postings the
-// source no longer lists. Jobs the user has acted on (status != saved) are kept.
+// source no longer lists. Jobs anyone has an application for are kept.
 func (s *JobService) DeleteStale(ctx context.Context, source string, before time.Time) (int, error) {
 	return s.db.Job.Delete().
-		Where(job.Source(source), job.ScrapedAtLT(before), job.StatusEQ(job.StatusSaved)).
+		Where(job.Source(source), job.ScrapedAtLT(before), job.Not(job.HasApplications())).
 		Exec(ctx)
 }
 
 func (s *JobService) DeleteJob(ctx context.Context, id int) error {
 	return s.db.Job.DeleteOneID(id).Exec(ctx)
-}
-
-type UpdateJobInput struct {
-	Status *job.Status `json:"status"`
-	Notes  *string     `json:"notes"`
-}
-
-func (s *JobService) UpdateJob(ctx context.Context, id int, input UpdateJobInput) (*ent.Job, error) {
-	u := s.db.Job.UpdateOneID(id)
-	if input.Status != nil {
-		u = u.SetStatus(*input.Status)
-	}
-	if input.Notes != nil {
-		u = u.SetNotes(*input.Notes)
-	}
-	return u.Save(ctx)
 }

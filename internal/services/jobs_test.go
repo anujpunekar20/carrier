@@ -3,19 +3,26 @@ package services_test
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/anujpunekar20/carrier/internal/ent"
-	"github.com/anujpunekar20/carrier/internal/ent/job"
+	"github.com/anujpunekar20/carrier/internal/ent/application"
 	"github.com/anujpunekar20/carrier/internal/services"
 	"github.com/anujpunekar20/carrier/internal/testutil"
 	"go.akshayshah.org/attest"
 )
 
-func setup(t *testing.T) *services.JobService {
+func setup(t *testing.T) (*services.JobService, *ent.Client) {
 	t.Helper()
-	return services.NewJobService(testutil.NewClient(t))
+	client := testutil.NewClient(t)
+	return services.NewJobService(client), client
+}
+
+func newUser(t *testing.T, client *ent.Client, email string) *ent.User {
+	t.Helper()
+	return client.User.Create().SetEmail(email).SaveX(t.Context())
 }
 
 func ptr[T any](v T) *T { return &v }
@@ -49,17 +56,16 @@ func titles(jobs []*ent.Job) []string {
 
 func TestJobService(t *testing.T) {
 	t.Run("CreateJob/OptionalFieldsUnsetWhenNil", func(t *testing.T) {
-		svc := setup(t)
+		svc, _ := setup(t)
 		j := create(t, svc, services.CreateJobInput{Title: "Go Dev", Company: "Acme"})
 
 		attest.Equal(t, j.Location, "")
 		attest.Equal(t, j.Description, "")
 		attest.Zero(t, j.PostedOn)
-		attest.Equal(t, j.Status, job.StatusSaved)
 	})
 
 	t.Run("CreateJob/OptionalFieldsSet", func(t *testing.T) {
-		svc := setup(t)
+		svc, _ := setup(t)
 		posted := time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)
 		j := create(t, svc, services.CreateJobInput{
 			Title: "Go Dev", Company: "Acme",
@@ -75,7 +81,7 @@ func TestJobService(t *testing.T) {
 	})
 
 	t.Run("CreateJob/DuplicateURLIsConstraintError", func(t *testing.T) {
-		svc := setup(t)
+		svc, _ := setup(t)
 		in := services.CreateJobInput{Title: "A", Company: "Acme", URL: "https://x.com/1"}
 		create(t, svc, in)
 
@@ -87,7 +93,7 @@ func TestJobService(t *testing.T) {
 	})
 
 	t.Run("UpsertScrapedJob/CreatedThenUpdated", func(t *testing.T) {
-		svc := setup(t)
+		svc, _ := setup(t)
 		in := services.CreateJobInput{
 			Title: "Go Dev", Company: "Acme", URL: "https://x.com/1", Source: "test",
 			ScrapedAt: time.Now(), Salary: ptr("$100k"),
@@ -101,7 +107,7 @@ func TestJobService(t *testing.T) {
 		attest.Ok(t, err)
 		attest.False(t, created)
 
-		res, err := svc.ListJobs(t.Context(), services.ListJobsParams{})
+		res, err := svc.ListJobs(t.Context(), 0, services.ListJobsParams{})
 		attest.Ok(t, err)
 		attest.Equal(t, res.Total, 1)
 		attest.Equal(t, res.Jobs[0].Title, "Senior Go Dev")
@@ -109,13 +115,13 @@ func TestJobService(t *testing.T) {
 	})
 
 	t.Run("GetJob/NotFound", func(t *testing.T) {
-		svc := setup(t)
-		_, err := svc.GetJob(t.Context(), 999)
+		svc, _ := setup(t)
+		_, err := svc.GetJob(t.Context(), 0, 999)
 		attest.True(t, ent.IsNotFound(err))
 	})
 
 	t.Run("ListJobs/PaginationDefaultsAndClamping", func(t *testing.T) {
-		svc := setup(t)
+		svc, _ := setup(t)
 		for i := range 25 {
 			create(t, svc, services.CreateJobInput{Title: fmt.Sprintf("job-%02d", i), Company: "Acme"})
 		}
@@ -134,7 +140,7 @@ func TestJobService(t *testing.T) {
 			{"past the end", 5, 20, 5, 0, 20},
 		}
 		for _, c := range cases {
-			res, err := svc.ListJobs(t.Context(), services.ListJobsParams{Page: c.page, Limit: c.limit})
+			res, err := svc.ListJobs(t.Context(), 0, services.ListJobsParams{Page: c.page, Limit: c.limit})
 			attest.Ok(t, err)
 			attest.Equal(t, res.Total, 25, attest.Sprint(c.name))
 			attest.Equal(t, res.Page, c.wantPage, attest.Sprint(c.name))
@@ -144,17 +150,17 @@ func TestJobService(t *testing.T) {
 	})
 
 	t.Run("ListJobs/OrderedByID", func(t *testing.T) {
-		svc := setup(t)
+		svc, _ := setup(t)
 		for _, title := range []string{"c", "a", "b"} {
 			create(t, svc, services.CreateJobInput{Title: title, Company: "Acme"})
 		}
-		res, err := svc.ListJobs(t.Context(), services.ListJobsParams{})
+		res, err := svc.ListJobs(t.Context(), 0, services.ListJobsParams{})
 		attest.Ok(t, err)
 		attest.Equal(t, titles(res.Jobs), []string{"c", "a", "b"})
 	})
 
 	t.Run("ListJobs/Filters", func(t *testing.T) {
-		svc := setup(t)
+		svc, _ := setup(t)
 		create(t, svc, services.CreateJobInput{Title: "Go Engineer", Company: "Acme Corp", Location: ptr("Berlin"),
 			EmploymentType: ptr("Full-Time"), Source: "remotive"})
 		create(t, svc, services.CreateJobInput{Title: "Designer", Company: "Globex", Location: ptr("Remote"),
@@ -176,7 +182,7 @@ func TestJobService(t *testing.T) {
 			{"no match", services.ListJobsParams{Query: "python"}, []string{}},
 		}
 		for _, c := range cases {
-			res, err := svc.ListJobs(t.Context(), c.p)
+			res, err := svc.ListJobs(t.Context(), 0, c.p)
 			attest.Ok(t, err)
 			attest.Equal(t, titles(res.Jobs), c.want, attest.Sprint(c.name))
 			attest.Equal(t, res.Total, len(c.want), attest.Sprint(c.name))
@@ -184,7 +190,7 @@ func TestJobService(t *testing.T) {
 	})
 
 	t.Run("ListJobs/RegionAndSeniority", func(t *testing.T) {
-		svc := setup(t)
+		svc, _ := setup(t)
 		create(t, svc, services.CreateJobInput{Title: "Backend Engineer", Company: "A", Region: "india"})
 		create(t, svc, services.CreateJobInput{Title: "Senior Engineer", Company: "B", Region: "remote", Senior: true})
 		create(t, svc, services.CreateJobInput{Title: "SF Engineer", Company: "C"})
@@ -202,52 +208,150 @@ func TestJobService(t *testing.T) {
 			{"combined", services.ListJobsParams{Region: "india_remote", HideSenior: true}, []string{"Backend Engineer"}},
 		}
 		for _, c := range cases {
-			res, err := svc.ListJobs(t.Context(), c.p)
+			res, err := svc.ListJobs(t.Context(), 0, c.p)
 			attest.Ok(t, err)
 			attest.Equal(t, titles(res.Jobs), c.want, attest.Sprint(c.name))
 		}
 	})
 
-	t.Run("UpdateJob/PartialUpdates", func(t *testing.T) {
-		svc := setup(t)
+	t.Run("UpsertApplication/CreatesWithDefaultSaved", func(t *testing.T) {
+		svc, client := setup(t)
+		u := newUser(t, client, "a@x")
 		j := create(t, svc, services.CreateJobInput{Title: "Go Dev", Company: "Acme"})
-
-		applied := job.StatusApplied
-		got, err := svc.UpdateJob(t.Context(), j.ID, services.UpdateJobInput{Status: &applied})
+		app, err := svc.UpsertApplication(t.Context(), u.ID, j.ID, services.ApplicationInput{})
 		attest.Ok(t, err)
-		attest.Equal(t, got.Status, job.StatusApplied)
-		attest.Equal(t, got.Notes, "")
-
-		got, err = svc.UpdateJob(t.Context(), j.ID, services.UpdateJobInput{Notes: ptr("called recruiter")})
-		attest.Ok(t, err)
-		attest.Equal(t, got.Status, job.StatusApplied) // untouched
-		attest.Equal(t, got.Notes, "called recruiter")
-
-		got, err = svc.UpdateJob(t.Context(), j.ID, services.UpdateJobInput{Notes: ptr("")})
-		attest.Ok(t, err)
-		attest.Equal(t, got.Notes, "") // explicit empty clears
+		attest.Equal(t, app.Status, application.StatusSaved)
+		attest.Equal(t, app.UserID, u.ID)
+		attest.Equal(t, app.JobID, j.ID)
 	})
 
-	t.Run("UpdateJob/InvalidStatus", func(t *testing.T) {
-		svc := setup(t)
+	t.Run("UpsertApplication/PartialUpdateKeepsOtherField", func(t *testing.T) {
+		svc, client := setup(t)
+		u := newUser(t, client, "a@x")
 		j := create(t, svc, services.CreateJobInput{Title: "Go Dev", Company: "Acme"})
-		bad := job.Status("ghosted")
-		_, err := svc.UpdateJob(t.Context(), j.ID, services.UpdateJobInput{Status: &bad})
-		attest.Error(t, err)
+		up := func(in services.ApplicationInput) *ent.Application {
+			t.Helper()
+			app, err := svc.UpsertApplication(t.Context(), u.ID, j.ID, in)
+			attest.Ok(t, err)
+			return app
+		}
+		applied := application.StatusApplied
+
+		up(services.ApplicationInput{Notes: ptr("n1")})
+		app := up(services.ApplicationInput{Status: &applied})
+		attest.Equal(t, app.Status, applied)
+		attest.Equal(t, app.Notes, "n1")
+		app = up(services.ApplicationInput{Notes: ptr("n2")})
+		attest.Equal(t, app.Status, applied)
+		attest.Equal(t, app.Notes, "n2")
+		app = up(services.ApplicationInput{})
+		attest.Equal(t, app.Status, applied)
+		attest.Equal(t, app.Notes, "n2")
+		attest.Equal(t, client.Application.Query().CountX(t.Context()), 1)
 	})
 
-	t.Run("UpdateJob/NotFound", func(t *testing.T) {
-		svc := setup(t)
-		_, err := svc.UpdateJob(t.Context(), 999, services.UpdateJobInput{Notes: ptr("x")})
+	t.Run("UpsertApplication/NotesLimit", func(t *testing.T) {
+		svc, client := setup(t)
+		u := newUser(t, client, "a@x")
+		j1 := create(t, svc, services.CreateJobInput{Title: "A", Company: "Acme"})
+		j2 := create(t, svc, services.CreateJobInput{Title: "B", Company: "Acme"})
+
+		_, err := svc.UpsertApplication(t.Context(), u.ID, j1.ID, services.ApplicationInput{Notes: ptr(strings.Repeat("é", 5000))})
+		attest.Ok(t, err)
+		_, err = svc.UpsertApplication(t.Context(), u.ID, j2.ID, services.ApplicationInput{Notes: ptr(strings.Repeat("a", 5001))})
+		attest.True(t, ent.IsValidationError(err))
+
+		// existing row: conflict path must validate too
+		_, err = svc.UpsertApplication(t.Context(), u.ID, j2.ID, services.ApplicationInput{})
+		attest.Ok(t, err)
+		_, err = svc.UpsertApplication(t.Context(), u.ID, j2.ID, services.ApplicationInput{Notes: ptr(strings.Repeat("a", 5001))})
+		attest.True(t, ent.IsValidationError(err))
+	})
+
+	t.Run("UpsertApplication/UnknownJob", func(t *testing.T) {
+		svc, client := setup(t)
+		u := newUser(t, client, "a@x")
+		_, err := svc.UpsertApplication(t.Context(), u.ID, 9999, services.ApplicationInput{})
 		attest.True(t, ent.IsNotFound(err))
 	})
 
+	t.Run("DeleteApplication", func(t *testing.T) {
+		svc, client := setup(t)
+		u := newUser(t, client, "a@x")
+		j := create(t, svc, services.CreateJobInput{Title: "Go Dev", Company: "Acme"})
+		_, err := svc.UpsertApplication(t.Context(), u.ID, j.ID, services.ApplicationInput{})
+		attest.Ok(t, err)
+
+		attest.Ok(t, svc.DeleteApplication(t.Context(), u.ID, j.ID))
+		attest.True(t, ent.IsNotFound(svc.DeleteApplication(t.Context(), u.ID, j.ID)))
+	})
+
+	t.Run("ListJobs/OnlyOwnApplication", func(t *testing.T) {
+		svc, client := setup(t)
+		a, b := newUser(t, client, "a@x"), newUser(t, client, "b@x")
+		j1 := create(t, svc, services.CreateJobInput{Title: "A", Company: "Acme"})
+		create(t, svc, services.CreateJobInput{Title: "B", Company: "Acme"})
+		applied := application.StatusApplied
+		_, err := svc.UpsertApplication(t.Context(), a.ID, j1.ID, services.ApplicationInput{Status: &applied})
+		attest.Ok(t, err)
+
+		res, err := svc.ListJobs(t.Context(), a.ID, services.ListJobsParams{})
+		attest.Ok(t, err)
+		attest.Equal(t, len(res.Jobs[0].Edges.Applications), 1)
+		attest.Equal(t, len(res.Jobs[1].Edges.Applications), 0)
+
+		res, err = svc.ListJobs(t.Context(), b.ID, services.ListJobsParams{})
+		attest.Ok(t, err)
+		attest.Equal(t, len(res.Jobs[0].Edges.Applications), 0)
+		attest.Equal(t, len(res.Jobs[1].Edges.Applications), 0)
+
+		res, err = svc.ListJobs(t.Context(), b.ID, services.ListJobsParams{Status: "any"})
+		attest.Ok(t, err)
+		attest.Equal(t, res.Total, 0)
+
+		got, err := svc.GetJob(t.Context(), b.ID, j1.ID)
+		attest.Ok(t, err)
+		attest.Equal(t, len(got.Edges.Applications), 0)
+	})
+
+	t.Run("ListJobs/StatusFilter", func(t *testing.T) {
+		svc, client := setup(t)
+		a := newUser(t, client, "a@x")
+		j1 := create(t, svc, services.CreateJobInput{Title: "A", Company: "Acme"})
+		j2 := create(t, svc, services.CreateJobInput{Title: "B", Company: "Acme"})
+		create(t, svc, services.CreateJobInput{Title: "C", Company: "Acme"})
+		saved, applied := application.StatusSaved, application.StatusApplied
+		_, err := svc.UpsertApplication(t.Context(), a.ID, j1.ID, services.ApplicationInput{Status: &saved})
+		attest.Ok(t, err)
+		_, err = svc.UpsertApplication(t.Context(), a.ID, j2.ID, services.ApplicationInput{Status: &applied})
+		attest.Ok(t, err)
+
+		for status, want := range map[string][]string{
+			"any": {"A", "B"}, "saved": {"A"}, "applied": {"B"}, "": {"A", "B", "C"}, "bogus": {"A", "B", "C"},
+		} {
+			res, err := svc.ListJobs(t.Context(), a.ID, services.ListJobsParams{Status: status})
+			attest.Ok(t, err)
+			attest.Equal(t, titles(res.Jobs), want, attest.Sprint(status))
+		}
+	})
+
+	t.Run("DeleteJob/CascadesApplications", func(t *testing.T) {
+		svc, client := setup(t)
+		u := newUser(t, client, "a@x")
+		j := create(t, svc, services.CreateJobInput{Title: "Go Dev", Company: "Acme"})
+		_, err := svc.UpsertApplication(t.Context(), u.ID, j.ID, services.ApplicationInput{})
+		attest.Ok(t, err)
+
+		attest.Ok(t, svc.DeleteJob(t.Context(), j.ID))
+		attest.Equal(t, client.Application.Query().CountX(t.Context()), 0)
+	})
+
 	t.Run("DeleteJob", func(t *testing.T) {
-		svc := setup(t)
+		svc, _ := setup(t)
 		j := create(t, svc, services.CreateJobInput{Title: "Go Dev", Company: "Acme"})
 
 		attest.Ok(t, svc.DeleteJob(t.Context(), j.ID))
-		_, err := svc.GetJob(t.Context(), j.ID)
+		_, err := svc.GetJob(t.Context(), 0, j.ID)
 		attest.True(t, ent.IsNotFound(err))
 		attest.True(t, ent.IsNotFound(svc.DeleteJob(t.Context(), j.ID)))
 	})

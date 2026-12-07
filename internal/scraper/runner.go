@@ -35,9 +35,13 @@ func (r *Runner) run(ctx context.Context, s Scraper) {
 	}
 
 	now := time.Now()
-	created, updated, failed := 0, 0, 0
+	created, updated, failed, skipped := 0, 0, 0, 0
 
 	for _, j := range jobs {
+		if !IsTechRole(j.Title) {
+			skipped++
+			continue
+		}
 		isNew, err := r.jobs.UpsertScrapedJob(ctx, services.CreateJobInput{
 			Title:           j.Title,
 			Company:         j.Company,
@@ -50,6 +54,8 @@ func (r *Runner) run(ctx context.Context, s Scraper) {
 			Description:     j.Description,
 			DescriptionHTML: j.DescriptionHTML,
 			PostedOn:        j.PostedOn,
+			Region:          Region(j.Location),
+			Senior:          IsSenior(j.Title),
 		})
 		switch {
 		case err != nil:
@@ -62,5 +68,15 @@ func (r *Runner) run(ctx context.Context, s Scraper) {
 		}
 	}
 
-	log.Printf("[scraper] %s: created=%d updated=%d failed=%d", s.Name(), created, updated, failed)
+	// Prune only after a clean run: a partial failure would wipe jobs that are still listed.
+	pruned := 0
+	if scrapeErr == nil {
+		var err error
+		if pruned, err = r.jobs.DeleteStale(ctx, s.Name(), now); err != nil {
+			log.Printf("[scraper] %s: prune: %v", s.Name(), err)
+		}
+	}
+
+	log.Printf("[scraper] %s: created=%d updated=%d failed=%d skipped=%d pruned=%d",
+		s.Name(), created, updated, failed, skipped, pruned)
 }

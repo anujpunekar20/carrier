@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/anujpunekar20/carrier/internal/ent"
 	"github.com/anujpunekar20/carrier/internal/ent/job"
@@ -42,7 +43,7 @@ func TestRunner_SavesNewJobs(t *testing.T) {
 		name: "test-source",
 		jobs: []scraper.Job{
 			makeJob("Engineer", "Acme", "https://example.com/1"),
-			makeJob("Designer", "Globex", "https://example.com/2"),
+			makeJob("Frontend Developer", "Globex", "https://example.com/2"),
 		},
 	}
 
@@ -131,7 +132,7 @@ func TestRunner_MultipleScrapers(t *testing.T) {
 	}
 	s2 := &stubScraper{
 		name: "source-b",
-		jobs: []scraper.Job{makeJob("Designer", "Globex", "https://b.com/1")},
+		jobs: []scraper.Job{makeJob("Frontend Developer", "Globex", "https://b.com/1")},
 	}
 
 	scraper.NewRunner(svc, s1, s2).RunAll(t.Context())
@@ -141,4 +142,60 @@ func TestRunner_MultipleScrapers(t *testing.T) {
 	attest.Equal(t, len(jobs), 2)
 	attest.Equal(t, jobs[0].Source, "source-a")
 	attest.Equal(t, jobs[1].Source, "source-b")
+}
+
+func TestRunner_Filtering(t *testing.T) {
+	t.Run("SkipsNonTechAndClassifies", func(t *testing.T) {
+		client, svc := setup(t)
+		india, usRemote := "Bengaluru, India", "Remote - US"
+		stub := &stubScraper{name: "src", jobs: []scraper.Job{
+			{Title: "Senior Backend Engineer", Company: "A", URL: "https://x/1", Location: &india},
+			{Title: "Data Engineer", Company: "B", URL: "https://x/2", Location: &usRemote},
+			makeJob("VP Creative", "C", "https://x/3"),
+		}}
+		scraper.NewRunner(svc, stub).RunAll(t.Context())
+
+		jobs := client.Job.Query().Order(ent.Asc(job.FieldURL)).AllX(t.Context())
+		attest.Equal(t, len(jobs), 2) // VP Creative skipped
+		attest.True(t, jobs[0].Senior)
+		attest.Equal(t, jobs[0].Region, "india")
+		attest.False(t, jobs[1].Senior)
+		attest.Equal(t, jobs[1].Region, "") // region-locked remote
+	})
+
+	// stale inserts a row last scraped a day ago, as if from an earlier run.
+	stale := func(t *testing.T, client *ent.Client, url string, status job.Status) {
+		t.Helper()
+		client.Job.Create().SetTitle("Old Engineer").SetCompany("Z").SetURL(url).
+			SetSource("src").SetScrapedAt(time.Now().Add(-24 * time.Hour)).SetStatus(status).
+			SaveX(t.Context())
+	}
+	fresh := []scraper.Job{makeJob("Backend Engineer", "A", "https://x/1")}
+
+	t.Run("PrunesStaleOnCleanRun", func(t *testing.T) {
+		client, svc := setup(t)
+		stale(t, client, "https://x/gone", job.StatusSaved)
+		stale(t, client, "https://x/applied", job.StatusApplied)
+		scraper.NewRunner(svc, &stubScraper{name: "src", jobs: fresh}).RunAll(t.Context())
+
+		attest.False(t, client.Job.Query().Where(job.URL("https://x/gone")).ExistX(t.Context()))
+		attest.True(t, client.Job.Query().Where(job.URL("https://x/applied")).ExistX(t.Context())) // user's job kept
+		attest.True(t, client.Job.Query().Where(job.URL("https://x/1")).ExistX(t.Context()))
+	})
+
+	t.Run("KeepsStaleOnScrapeError", func(t *testing.T) {
+		client, svc := setup(t)
+		stale(t, client, "https://x/gone", job.StatusSaved)
+		scraper.NewRunner(svc, &stubScraper{name: "src", jobs: fresh, err: errors.New("one company 404")}).RunAll(t.Context())
+
+		attest.True(t, client.Job.Query().Where(job.URL("https://x/gone")).ExistX(t.Context()))
+	})
+
+	t.Run("PruneIsPerSource", func(t *testing.T) {
+		client, svc := setup(t)
+		stale(t, client, "https://x/gone", job.StatusSaved)
+		scraper.NewRunner(svc, &stubScraper{name: "other", jobs: fresh}).RunAll(t.Context())
+
+		attest.True(t, client.Job.Query().Where(job.URL("https://x/gone")).ExistX(t.Context()))
+	})
 }

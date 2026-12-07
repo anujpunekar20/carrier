@@ -25,6 +25,8 @@ func (h *JobHandler) ListJobs(c fiber.Ctx) error {
 		Location:       c.Query("location"),
 		EmploymentType: c.Query("employment_type"),
 		Source:         c.Query("source"),
+		Region:         c.Query("region"),
+		HideSenior:     fiber.Query[bool](c, "hide_senior"),
 		Page:           fiber.Query[int](c, "page", 1),
 		Limit:          fiber.Query[int](c, "limit", 20),
 	}

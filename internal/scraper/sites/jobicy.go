@@ -73,11 +73,7 @@ func (j *Jobicy) Scrape(ctx context.Context) ([]scraper.Job, error) {
 			job.EmploymentType = &et
 		}
 		setDescription(&job, jj.JobDescription)
-		if jj.PubDate != "" {
-			if t, err := time.Parse("2006-01-02 15:04:05", jj.PubDate); err == nil {
-				job.PostedOn = &t
-			}
-		}
+		job.PostedOn = parseTime(jj.PubDate)
 		jobs = append(jobs, job)
 	}
 	return jobs, nil

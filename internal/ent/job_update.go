@@ -218,6 +218,40 @@ func (_u *JobUpdate) SetNillableScrapedAt(v *time.Time) *JobUpdate {
 	return _u
 }
 
+// SetRegion sets the "region" field.
+func (_u *JobUpdate) SetRegion(v string) *JobUpdate {
+	_u.mutation.SetRegion(v)
+	return _u
+}
+
+// SetNillableRegion sets the "region" field if the given value is not nil.
+func (_u *JobUpdate) SetNillableRegion(v *string) *JobUpdate {
+	if v != nil {
+		_u.SetRegion(*v)
+	}
+	return _u
+}
+
+// ClearRegion clears the value of the "region" field.
+func (_u *JobUpdate) ClearRegion() *JobUpdate {
+	_u.mutation.ClearRegion()
+	return _u
+}
+
+// SetSenior sets the "senior" field.
+func (_u *JobUpdate) SetSenior(v bool) *JobUpdate {
+	_u.mutation.SetSenior(v)
+	return _u
+}
+
+// SetNillableSenior sets the "senior" field if the given value is not nil.
+func (_u *JobUpdate) SetNillableSenior(v *bool) *JobUpdate {
+	if v != nil {
+		_u.SetSenior(*v)
+	}
+	return _u
+}
+
 // SetStatus sets the "status" field.
 func (_u *JobUpdate) SetStatus(v job.Status) *JobUpdate {
 	_u.mutation.SetStatus(v)
@@ -356,6 +390,15 @@ func (_u *JobUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.ScrapedAt(); ok {
 		_spec.SetField(job.FieldScrapedAt, field.TypeTime, value)
+	}
+	if value, ok := _u.mutation.Region(); ok {
+		_spec.SetField(job.FieldRegion, field.TypeString, value)
+	}
+	if _u.mutation.RegionCleared() {
+		_spec.ClearField(job.FieldRegion, field.TypeString)
+	}
+	if value, ok := _u.mutation.Senior(); ok {
+		_spec.SetField(job.FieldSenior, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(job.FieldStatus, field.TypeEnum, value)
@@ -576,6 +619,40 @@ func (_u *JobUpdateOne) SetNillableScrapedAt(v *time.Time) *JobUpdateOne {
 	return _u
 }
 
+// SetRegion sets the "region" field.
+func (_u *JobUpdateOne) SetRegion(v string) *JobUpdateOne {
+	_u.mutation.SetRegion(v)
+	return _u
+}
+
+// SetNillableRegion sets the "region" field if the given value is not nil.
+func (_u *JobUpdateOne) SetNillableRegion(v *string) *JobUpdateOne {
+	if v != nil {
+		_u.SetRegion(*v)
+	}
+	return _u
+}
+
+// ClearRegion clears the value of the "region" field.
+func (_u *JobUpdateOne) ClearRegion() *JobUpdateOne {
+	_u.mutation.ClearRegion()
+	return _u
+}
+
+// SetSenior sets the "senior" field.
+func (_u *JobUpdateOne) SetSenior(v bool) *JobUpdateOne {
+	_u.mutation.SetSenior(v)
+	return _u
+}
+
+// SetNillableSenior sets the "senior" field if the given value is not nil.
+func (_u *JobUpdateOne) SetNillableSenior(v *bool) *JobUpdateOne {
+	if v != nil {
+		_u.SetSenior(*v)
+	}
+	return _u
+}
+
 // SetStatus sets the "status" field.
 func (_u *JobUpdateOne) SetStatus(v job.Status) *JobUpdateOne {
 	_u.mutation.SetStatus(v)
@@ -744,6 +821,15 @@ func (_u *JobUpdateOne) sqlSave(ctx context.Context) (_node *Job, err error) {
 	}
 	if value, ok := _u.mutation.ScrapedAt(); ok {
 		_spec.SetField(job.FieldScrapedAt, field.TypeTime, value)
+	}
+	if value, ok := _u.mutation.Region(); ok {
+		_spec.SetField(job.FieldRegion, field.TypeString, value)
+	}
+	if _u.mutation.RegionCleared() {
+		_spec.ClearField(job.FieldRegion, field.TypeString)
+	}
+	if value, ok := _u.mutation.Senior(); ok {
+		_spec.SetField(job.FieldSenior, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(job.FieldStatus, field.TypeEnum, value)

@@ -36,9 +36,13 @@ type Job struct {
 	// DescriptionHTML holds the value of the "description_html" field.
 	DescriptionHTML string `json:"description_html,omitempty"`
 	// PostedOn holds the value of the "posted_on" field.
-	PostedOn time.Time `json:"posted_on,omitempty"`
+	PostedOn *time.Time `json:"posted_on,omitempty"`
 	// ScrapedAt holds the value of the "scraped_at" field.
 	ScrapedAt time.Time `json:"scraped_at,omitempty"`
+	// Region holds the value of the "region" field.
+	Region string `json:"region,omitempty"`
+	// Senior holds the value of the "senior" field.
+	Senior bool `json:"senior,omitempty"`
 	// Status holds the value of the "status" field.
 	Status job.Status `json:"status,omitempty"`
 	// Notes holds the value of the "notes" field.
@@ -51,9 +55,11 @@ func (*Job) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
+		case job.FieldSenior:
+			values[i] = new(sql.NullBool)
 		case job.FieldID:
 			values[i] = new(sql.NullInt64)
-		case job.FieldTitle, job.FieldCompany, job.FieldLocation, job.FieldSalary, job.FieldEmploymentType, job.FieldURL, job.FieldSource, job.FieldDescription, job.FieldDescriptionHTML, job.FieldStatus, job.FieldNotes:
+		case job.FieldTitle, job.FieldCompany, job.FieldLocation, job.FieldSalary, job.FieldEmploymentType, job.FieldURL, job.FieldSource, job.FieldDescription, job.FieldDescriptionHTML, job.FieldRegion, job.FieldStatus, job.FieldNotes:
 			values[i] = new(sql.NullString)
 		case job.FieldPostedOn, job.FieldScrapedAt:
 			values[i] = new(sql.NullTime)
@@ -136,13 +142,26 @@ func (_m *Job) assignValues(columns []string, values []any) error {
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field posted_on", values[i])
 			} else if value.Valid {
-				_m.PostedOn = value.Time
+				_m.PostedOn = new(time.Time)
+				*_m.PostedOn = value.Time
 			}
 		case job.FieldScrapedAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field scraped_at", values[i])
 			} else if value.Valid {
 				_m.ScrapedAt = value.Time
+			}
+		case job.FieldRegion:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field region", values[i])
+			} else if value.Valid {
+				_m.Region = value.String
+			}
+		case job.FieldSenior:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field senior", values[i])
+			} else if value.Valid {
+				_m.Senior = value.Bool
 			}
 		case job.FieldStatus:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -219,11 +238,19 @@ func (_m *Job) String() string {
 	builder.WriteString("description_html=")
 	builder.WriteString(_m.DescriptionHTML)
 	builder.WriteString(", ")
-	builder.WriteString("posted_on=")
-	builder.WriteString(_m.PostedOn.Format(time.ANSIC))
+	if v := _m.PostedOn; v != nil {
+		builder.WriteString("posted_on=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
 	builder.WriteString(", ")
 	builder.WriteString("scraped_at=")
 	builder.WriteString(_m.ScrapedAt.Format(time.ANSIC))
+	builder.WriteString(", ")
+	builder.WriteString("region=")
+	builder.WriteString(_m.Region)
+	builder.WriteString(", ")
+	builder.WriteString("senior=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Senior))
 	builder.WriteString(", ")
 	builder.WriteString("status=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Status))

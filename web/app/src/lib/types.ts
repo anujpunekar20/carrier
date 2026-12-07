@@ -27,6 +27,8 @@ export interface ListJobsParams {
 	q?: string;
 	company?: string;
 	location?: string;
+	region?: 'india' | 'remote' | 'india_remote' | string;
+	hide_senior?: boolean;
 	employment_type?: string;
 	source?: string;
 	page?: number;

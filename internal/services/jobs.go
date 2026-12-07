@@ -22,6 +22,8 @@ type ListJobsParams struct {
 	Location       string
 	EmploymentType string
 	Source         string
+	Region         string // "india", "remote" or "india_remote"
+	HideSenior     bool
 	Page           int
 	Limit          int
 }
@@ -48,6 +50,9 @@ type CreateJobInput struct {
 	// json:"-" keeps it out of the public POST body: accepting raw HTML from
 	// clients would be a stored-XSS hole since the frontend renders it.
 	DescriptionHTML *string `json:"-"`
+	// Region and Senior are derived by the scraper from location and title.
+	Region string `json:"-"`
+	Senior bool   `json:"-"`
 }
 
 func (s *JobService) ListJobs(ctx context.Context, p ListJobsParams) (*ListJobsResult, error) {
@@ -77,6 +82,15 @@ func (s *JobService) ListJobs(ctx context.Context, p ListJobsParams) (*ListJobsR
 	}
 	if p.Source != "" {
 		q = q.Where(job.SourceEqualFold(p.Source))
+	}
+	switch p.Region {
+	case "india", "remote":
+		q = q.Where(job.Region(p.Region))
+	case "india_remote":
+		q = q.Where(job.RegionIn("india", "remote"))
+	}
+	if p.HideSenior {
+		q = q.Where(job.Senior(false))
 	}
 
 	total, err := q.Clone().Count(ctx)
@@ -133,6 +147,8 @@ func (s *JobService) UpsertScrapedJob(ctx context.Context, input CreateJobInput)
 			u.UpdateDescription()
 			u.UpdateDescriptionHTML()
 			u.UpdatePostedOn()
+			u.UpdateRegion()
+			u.UpdateSenior()
 		}).
 		Exec(ctx); err != nil {
 		return false, err
@@ -146,7 +162,12 @@ func (s *JobService) jobCreate(input CreateJobInput) *ent.JobCreate {
 		SetCompany(input.Company).
 		SetURL(input.URL).
 		SetSource(input.Source).
-		SetScrapedAt(input.ScrapedAt)
+		SetScrapedAt(input.ScrapedAt).
+		SetSenior(input.Senior)
+
+	if input.Region != "" {
+		c = c.SetRegion(input.Region)
+	}
 
 	if input.Location != nil {
 		c = c.SetLocation(*input.Location)
@@ -167,6 +188,14 @@ func (s *JobService) jobCreate(input CreateJobInput) *ent.JobCreate {
 		c = c.SetDescriptionHTML(*input.DescriptionHTML)
 	}
 	return c
+}
+
+// DeleteStale removes a source's jobs not seen since before, i.e. postings the
+// source no longer lists. Jobs the user has acted on (status != saved) are kept.
+func (s *JobService) DeleteStale(ctx context.Context, source string, before time.Time) (int, error) {
+	return s.db.Job.Delete().
+		Where(job.Source(source), job.ScrapedAtLT(before), job.StatusEQ(job.StatusSaved)).
+		Exec(ctx)
 }
 
 func (s *JobService) DeleteJob(ctx context.Context, id int) error {

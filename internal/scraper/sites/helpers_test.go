@@ -77,25 +77,6 @@ func TestFixMojibake(t *testing.T) {
 	}
 }
 
-func TestIsTechRole(t *testing.T) {
-	cases := map[string]bool{
-		"Senior Software Engineer": true, "Data Engineer": true, "Engineering Manager, Payments": true,
-		"ML Researcher": true, "AI Engineer": true, "iOS Developer": true, "Site Reliability Engineer (SRE)": true,
-		"Security Engineer": true, "Full-Stack Developer": true, "DevOps Engineer": true,
-		"Sales Engineer": false, "Solutions Engineer": false, "Customer Support Engineer": false,
-		"Account Executive": false, "Technical Recruiter": false, "Email Marketing Manager": false,
-		"Maintenance Technician": false, "": false,
-		"Supply Chain Delivery Manager, Data Center Power & Cooling OFE": false, "Sr. MarTech Platform Strategist, Integrated Programs": false,
-		"Manager, Field Engineering (Greater China)": false, "Docs Lead, Platform": false,
-		"Community Engagement Manager, Data Centers (Ohio)": false, "Director, Infrastructure Lease Accounting": false,
-		"AI Outcomes Manager": false, "Security Risk & Compliance Lead": false,
-		"Commercial Legal Specialist, Technical AI Implementation": false,
-	}
-	for title, want := range cases {
-		attest.Equal(t, isTechRole(title), want, attest.Sprintf("%q", title))
-	}
-}
-
 func TestScrapeCompanies(t *testing.T) {
 	fetch := func(_ context.Context, c Company) ([]scraper.Job, error) {
 		if c.Slug == "bad" {
@@ -109,7 +90,7 @@ func TestScrapeCompanies(t *testing.T) {
 	t.Run("PartialFailure", func(t *testing.T) {
 		jobs, err := scrapeCompanies(context.Background(), "greenhouse",
 			[]Company{{Slug: "good", Name: "Good"}, {Slug: "bad", Name: "Bad"}}, fetch)
-		attest.Equal(t, len(jobs), 1) // non-tech filtered, bad company skipped
+		attest.Equal(t, len(jobs), 2) // bad company skipped
 		attest.Equal(t, jobs[0].URL, "u/good")
 		attest.Error(t, err)
 		attest.True(t, strings.Contains(err.Error(), "greenhouse/bad"))
@@ -118,7 +99,7 @@ func TestScrapeCompanies(t *testing.T) {
 		jobs, err := scrapeCompanies(context.Background(), "greenhouse",
 			[]Company{{Slug: "good", Name: "Good"}}, fetch)
 		attest.Ok(t, err)
-		attest.Equal(t, len(jobs), 1)
+		attest.Equal(t, len(jobs), 2)
 	})
 	t.Run("Cancelled", func(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())

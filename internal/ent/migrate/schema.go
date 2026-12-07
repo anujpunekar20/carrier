@@ -22,6 +22,8 @@ var (
 		{Name: "description_html", Type: field.TypeString, Nullable: true, Size: 2147483647},
 		{Name: "posted_on", Type: field.TypeTime, Nullable: true},
 		{Name: "scraped_at", Type: field.TypeTime},
+		{Name: "region", Type: field.TypeString, Nullable: true},
+		{Name: "senior", Type: field.TypeBool, Default: false},
 		{Name: "status", Type: field.TypeEnum, Enums: []string{"saved", "applied", "interview", "offer", "rejected"}, Default: "saved"},
 		{Name: "notes", Type: field.TypeString, Nullable: true, Size: 2147483647},
 	}

@@ -3,6 +3,7 @@
 package ent
 
 import (
+	"github.com/anujpunekar20/carrier/internal/ent/job"
 	"github.com/anujpunekar20/carrier/internal/ent/schema"
 )
 
@@ -12,4 +13,8 @@ import (
 func init() {
 	jobFields := schema.Job{}.Fields()
 	_ = jobFields
+	// jobDescSenior is the schema descriptor for senior field.
+	jobDescSenior := jobFields[12].Descriptor()
+	// job.DefaultSenior holds the default value on creation for the senior field.
+	job.DefaultSenior = jobDescSenior.Default.(bool)
 }

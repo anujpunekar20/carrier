@@ -1,60 +1,79 @@
 <script lang="ts">
+	// Keep in sync with the scrapers registered in cmd/scraper/main.go.
+	const sources = [
+		'greenhouse',
+		'lever',
+		'ashby',
+		'hackernews',
+		'remotive',
+		'jobicy',
+		'himalayas',
+		'arbeitnow',
+		'workingnomads',
+		'weworkremotely'
+	];
+
+	type Filters = {
+		company: string;
+		region: string;
+		source: string;
+		employment_type: string;
+		senior: string; // 'show' includes senior roles; '' hides them (default)
+	};
+
 	let {
 		company = '',
-		location = '',
+		region = '',
 		source = '',
 		employment_type = '',
+		senior = '',
 		onchange
-	}: {
-		company?: string;
-		location?: string;
-		source?: string;
-		employment_type?: string;
-		onchange: (filters: {
-			company: string;
-			location: string;
-			source: string;
-			employment_type: string;
-		}) => void;
-	} = $props();
+	}: Partial<Filters> & { onchange: (filters: Filters) => void } = $props();
 
-	let f = $state({ company, location, source, employment_type });
+	let f = $state({ company, region, source, employment_type, senior });
 
 	function emit() {
 		onchange({ ...f });
 	}
+
+	function toggleSenior(e: Event) {
+		f.senior = (e.currentTarget as HTMLInputElement).checked ? '' : 'show';
+		emit();
+	}
+
+	const field =
+		'rounded-lg border border-gray-300 px-3 py-1.5 text-sm focus:border-blue-500 focus:outline-none';
 </script>
 
-<div class="flex flex-wrap gap-2">
+<div class="flex flex-wrap items-center gap-2">
 	<input
 		type="text"
 		bind:value={f.company}
 		onchange={emit}
 		placeholder="Company"
-		class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm focus:border-blue-500 focus:outline-none"
+		aria-label="Company"
+		class={field}
 	/>
-	<input
-		type="text"
-		bind:value={f.location}
-		onchange={emit}
-		placeholder="Location"
-		class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm focus:border-blue-500 focus:outline-none"
-	/>
-	<input
-		type="text"
-		bind:value={f.source}
-		onchange={emit}
-		placeholder="Source"
-		class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm focus:border-blue-500 focus:outline-none"
-	/>
-	<select
-		bind:value={f.employment_type}
-		onchange={emit}
-		class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm focus:border-blue-500 focus:outline-none"
-	>
+	<select bind:value={f.region} onchange={emit} aria-label="Location" class={field}>
+		<option value="">Anywhere</option>
+		<option value="india">India</option>
+		<option value="remote">Remote</option>
+		<option value="india_remote">India + Remote</option>
+	</select>
+	<select bind:value={f.source} onchange={emit} aria-label="Source" class={field}>
+		<option value="">All sources</option>
+		{#each sources as s (s)}
+			<option value={s}>{s}</option>
+		{/each}
+	</select>
+	<select bind:value={f.employment_type} onchange={emit} aria-label="Employment type" class={field}>
 		<option value="">All types</option>
 		<option value="full-time">Full-time</option>
 		<option value="part-time">Part-time</option>
 		<option value="contract">Contract</option>
 	</select>
+	<label class="flex items-center gap-1.5 text-sm text-gray-700">
+		<input type="checkbox" checked={f.senior !== 'show'} onchange={toggleSenior} />
+		Hide senior roles
+	</label>
 </div>

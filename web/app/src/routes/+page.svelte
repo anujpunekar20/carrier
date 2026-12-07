@@ -23,9 +23,10 @@
 
 	function onFilter(filters: {
 		company: string;
-		location: string;
+		region: string;
 		source: string;
 		employment_type: string;
+		senior: string;
 	}) {
 		goto(buildUrl({ ...filters, page: 1 }), { replaceState: true });
 	}
@@ -39,9 +40,10 @@
 	<SearchBar value={data.params.q} onsubmit={onSearch} />
 	<FilterBar
 		company={data.params.company}
-		location={data.params.location}
+		region={data.params.region}
 		source={data.params.source}
 		employment_type={data.params.employment_type}
+		senior={data.params.senior}
 		onchange={onFilter}
 	/>
 

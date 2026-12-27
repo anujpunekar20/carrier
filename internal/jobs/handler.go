@@ -1,30 +1,24 @@
-package handlers
+package jobs
 
 import (
 	"strconv"
 
+	"github.com/anujpunekar20/carrier/internal/auth"
 	"github.com/anujpunekar20/carrier/internal/ent"
 	"github.com/anujpunekar20/carrier/internal/ent/application"
-	"github.com/anujpunekar20/carrier/internal/services"
 	"github.com/gofiber/fiber/v3"
 )
 
-// currentUserID returns the signed-in user's id; ok is false when anonymous.
-func currentUserID(c fiber.Ctx) (int, bool) {
-	id := fiber.Locals[int](c, "user_id")
-	return id, id != 0
+type Handler struct {
+	service *Service
 }
 
-type JobHandler struct {
-	service *services.JobService
+func NewHandler(service *Service) *Handler {
+	return &Handler{service}
 }
 
-func NewJobHandler(service *services.JobService) *JobHandler {
-	return &JobHandler{service}
-}
-
-func (h *JobHandler) ListJobs(c fiber.Ctx) error {
-	params := services.ListJobsParams{
+func (h *Handler) ListJobs(c fiber.Ctx) error {
+	params := ListJobsParams{
 		Query:          c.Query("q"),
 		Company:        c.Query("company"),
 		Location:       c.Query("location"),
@@ -37,7 +31,7 @@ func (h *JobHandler) ListJobs(c fiber.Ctx) error {
 		Limit:          fiber.Query[int](c, "limit", 20),
 	}
 
-	uid, signedIn := currentUserID(c)
+	uid, signedIn := auth.CurrentUserID(c)
 	if params.Status != "" && !signedIn {
 		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "sign in required"})
 	}
@@ -50,7 +44,7 @@ func (h *JobHandler) ListJobs(c fiber.Ctx) error {
 	return c.JSON(result)
 }
 
-func (h *JobHandler) GetJob(c fiber.Ctx) error {
+func (h *Handler) GetJob(c fiber.Ctx) error {
 	id, err := strconv.Atoi(c.Params("id"))
 	if err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
@@ -58,7 +52,7 @@ func (h *JobHandler) GetJob(c fiber.Ctx) error {
 		})
 	}
 
-	uid, _ := currentUserID(c)
+	uid, _ := auth.CurrentUserID(c)
 	j, err := h.service.GetJob(c.Context(), uid, id)
 	if err != nil {
 		if ent.IsNotFound(err) {
@@ -73,13 +67,13 @@ func (h *JobHandler) GetJob(c fiber.Ctx) error {
 	return c.JSON(j)
 }
 
-func (h *JobHandler) SaveApplication(c fiber.Ctx) error {
+func (h *Handler) SaveApplication(c fiber.Ctx) error {
 	id, err := strconv.Atoi(c.Params("id"))
 	if err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid id"})
 	}
 
-	var in services.ApplicationInput
+	var in ApplicationInput
 	if len(c.Body()) > 0 {
 		if err := c.Bind().JSON(&in); err != nil {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid request body"})
@@ -91,7 +85,7 @@ func (h *JobHandler) SaveApplication(c fiber.Ctx) error {
 		})
 	}
 
-	uid, _ := currentUserID(c) // routed behind RequireUser
+	uid, _ := auth.CurrentUserID(c) // routed behind RequireUser
 	a, err := h.service.UpsertApplication(c.Context(), uid, id, in)
 	if err != nil {
 		switch {
@@ -105,12 +99,12 @@ func (h *JobHandler) SaveApplication(c fiber.Ctx) error {
 	return c.JSON(a)
 }
 
-func (h *JobHandler) DeleteApplication(c fiber.Ctx) error {
+func (h *Handler) DeleteApplication(c fiber.Ctx) error {
 	id, err := strconv.Atoi(c.Params("id"))
 	if err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid id"})
 	}
-	uid, _ := currentUserID(c) // routed behind RequireUser
+	uid, _ := auth.CurrentUserID(c) // routed behind RequireUser
 	if err := h.service.DeleteApplication(c.Context(), uid, id); err != nil {
 		if ent.IsNotFound(err) {
 			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "application not found"})

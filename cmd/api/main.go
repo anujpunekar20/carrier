@@ -7,13 +7,12 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/anujpunekar20/carrier/internal/auth"
 	"github.com/anujpunekar20/carrier/internal/config"
 	"github.com/anujpunekar20/carrier/internal/database"
 	"github.com/anujpunekar20/carrier/internal/ent/migrate"
-	"github.com/anujpunekar20/carrier/internal/handlers"
+	"github.com/anujpunekar20/carrier/internal/jobs"
 	"github.com/anujpunekar20/carrier/internal/middleware"
-	"github.com/anujpunekar20/carrier/internal/routes"
-	"github.com/anujpunekar20/carrier/internal/services"
 	"github.com/gofiber/fiber/v3"
 )
 
@@ -40,14 +39,16 @@ func main() {
 		log.Fatalf("failed to run migrations: %v", err)
 	}
 
-	svc := services.NewJobService(client)
-	handler := handlers.NewJobHandler(svc)
+	svc := jobs.NewService(client)
+	handler := jobs.NewHandler(svc)
 	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
-	authSvc := services.NewAuthService(client)
-	oauthCfg, exchange := services.NewGoogle(cfg.GoogleClientID, cfg.GoogleClientSecret, cfg.AppURL+"/api/v1/auth/google/callback")
+	authSvc := auth.NewService(client)
+	oauthCfg, exchange := auth.NewGoogle(cfg.GoogleClientID, cfg.GoogleClientSecret, cfg.AppURL+"/api/v1/auth/google/callback")
 	middleware.Register(app, cfg.AppURL)
-	app.Use(middleware.Session(authSvc))
-	routes.Register(app, handler, handlers.NewAuthHandler(authSvc, oauthCfg, exchange, cfg.AppURL))
+	app.Use(auth.Session(authSvc))
+	api := app.Group("/api/v1")
+	jobs.RegisterRoutes(api, handler)
+	auth.RegisterRoutes(api, auth.NewHandler(authSvc, oauthCfg, exchange, cfg.AppURL))
 
 	go func() {
 		if err := app.Listen(":3000"); err != nil {

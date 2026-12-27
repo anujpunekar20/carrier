@@ -1,4 +1,4 @@
-package services
+package jobs
 
 import (
 	"context"
@@ -9,12 +9,12 @@ import (
 	"github.com/anujpunekar20/carrier/internal/ent/job"
 )
 
-type JobService struct {
+type Service struct {
 	db *ent.Client
 }
 
-func NewJobService(db *ent.Client) *JobService {
-	return &JobService{db}
+func NewService(db *ent.Client) *Service {
+	return &Service{db}
 }
 
 type ListJobsParams struct {
@@ -57,7 +57,7 @@ type CreateJobInput struct {
 	Senior bool   `json:"-"`
 }
 
-func (s *JobService) ListJobs(ctx context.Context, userID int, p ListJobsParams) (*ListJobsResult, error) {
+func (s *Service) ListJobs(ctx context.Context, userID int, p ListJobsParams) (*ListJobsResult, error) {
 	if p.Limit <= 0 || p.Limit > 100 {
 		p.Limit = 20
 	}
@@ -129,7 +129,7 @@ func forUser(userID int) func(*ent.ApplicationQuery) {
 }
 
 // GetJob loads a job; userID 0 means anonymous (no applications edge).
-func (s *JobService) GetJob(ctx context.Context, userID, id int) (*ent.Job, error) {
+func (s *Service) GetJob(ctx context.Context, userID, id int) (*ent.Job, error) {
 	q := s.db.Job.Query().Where(job.ID(id))
 	if userID != 0 {
 		q = q.WithApplications(forUser(userID))
@@ -137,7 +137,7 @@ func (s *JobService) GetJob(ctx context.Context, userID, id int) (*ent.Job, erro
 	return q.Only(ctx)
 }
 
-func (s *JobService) CreateJob(ctx context.Context, input CreateJobInput) (*ent.Job, error) {
+func (s *Service) CreateJob(ctx context.Context, input CreateJobInput) (*ent.Job, error) {
 	return s.jobCreate(input).Save(ctx)
 }
 
@@ -145,7 +145,7 @@ func (s *JobService) CreateJob(ctx context.Context, input CreateJobInput) (*ent.
 // existing row with the same URL. User-owned data lives in Application rows, which are never
 // touched, so re-scraping can't wipe someone's tracking data.
 // Returns created=true when the row is new.
-func (s *JobService) UpsertScrapedJob(ctx context.Context, input CreateJobInput) (created bool, err error) {
+func (s *Service) UpsertScrapedJob(ctx context.Context, input CreateJobInput) (created bool, err error) {
 	// ponytail: Exist + upsert is 2 queries/job; fine for a few hundred jobs per run.
 	// Postgres' RETURNING (xmax = 0) can tell insert vs update in one query if this gets hot.
 	exists, err := s.db.Job.Query().Where(job.URL(input.URL)).Exist(ctx)
@@ -174,7 +174,7 @@ func (s *JobService) UpsertScrapedJob(ctx context.Context, input CreateJobInput)
 	return !exists, nil
 }
 
-func (s *JobService) jobCreate(input CreateJobInput) *ent.JobCreate {
+func (s *Service) jobCreate(input CreateJobInput) *ent.JobCreate {
 	c := s.db.Job.Create().
 		SetTitle(input.Title).
 		SetCompany(input.Company).
@@ -210,7 +210,7 @@ func (s *JobService) jobCreate(input CreateJobInput) *ent.JobCreate {
 
 // DeleteStale removes a source's jobs not seen since before, i.e. postings the
 // source no longer lists. Jobs anyone has an application for are kept.
-func (s *JobService) DeleteStale(ctx context.Context, source string, before time.Time) (int, error) {
+func (s *Service) DeleteStale(ctx context.Context, source string, before time.Time) (int, error) {
 	return s.db.Job.Delete().
 		Where(job.Source(source), job.ScrapedAtLT(before), job.Not(job.HasApplications())).
 		Exec(ctx)

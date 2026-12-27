@@ -1,4 +1,4 @@
-package services
+package jobs
 
 import (
 	"context"
@@ -16,7 +16,7 @@ type ApplicationInput struct {
 // UpsertApplication creates or updates the user's application for a job.
 // The create builder carries the values, so ent's create-time validators
 // (notes length, status enum) run on both the insert and the conflict path.
-func (s *JobService) UpsertApplication(ctx context.Context, userID, jobID int, in ApplicationInput) (*ent.Application, error) {
+func (s *Service) UpsertApplication(ctx context.Context, userID, jobID int, in ApplicationInput) (*ent.Application, error) {
 	if _, err := s.db.Job.Get(ctx, jobID); err != nil {
 		return nil, err
 	}
@@ -44,7 +44,7 @@ func (s *JobService) UpsertApplication(ctx context.Context, userID, jobID int, i
 }
 
 // DeleteApplication removes the user's application; ent.IsNotFound if absent.
-func (s *JobService) DeleteApplication(ctx context.Context, userID, jobID int) error {
+func (s *Service) DeleteApplication(ctx context.Context, userID, jobID int) error {
 	id, err := s.db.Application.Query().
 		Where(application.UserID(userID), application.JobID(jobID)).OnlyID(ctx)
 	if err != nil {

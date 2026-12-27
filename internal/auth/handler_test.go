@@ -1,4 +1,4 @@
-package handlers_test
+package auth_test
 
 import (
 	"context"
@@ -10,12 +10,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/anujpunekar20/carrier/internal/auth"
 	"github.com/anujpunekar20/carrier/internal/ent"
 	"github.com/anujpunekar20/carrier/internal/ent/user"
-	"github.com/anujpunekar20/carrier/internal/handlers"
 	"github.com/anujpunekar20/carrier/internal/middleware"
-	"github.com/anujpunekar20/carrier/internal/routes"
-	"github.com/anujpunekar20/carrier/internal/services"
 	"github.com/anujpunekar20/carrier/internal/testutil"
 	"github.com/gofiber/fiber/v3"
 	"go.akshayshah.org/attest"
@@ -24,18 +22,18 @@ import (
 
 const testAppURL = "http://localhost:5173"
 
-// authSetup wires the full stack with a fake Google exchange. The returned
+// setupApp mounts the auth routes with a fake Google exchange. The returned
 // pointer records the PKCE verifier and call count the fake received.
 type fakeExchange struct {
 	verifier string
 	calls    int
 }
 
-func authSetup(t *testing.T, appURL string, claims services.GoogleClaims, exchErr error) (*fiber.App, *ent.Client, *fakeExchange) {
+func setupApp(t *testing.T, appURL string, claims auth.GoogleClaims, exchErr error) (*fiber.App, *ent.Client, *fakeExchange) {
 	t.Helper()
 	client := testutil.NewClient(t)
 	fx := &fakeExchange{}
-	exch := func(_ context.Context, _, verifier string) (services.GoogleClaims, error) {
+	exch := func(_ context.Context, _, verifier string) (auth.GoogleClaims, error) {
 		fx.calls++
 		fx.verifier = verifier
 		return claims, exchErr
@@ -46,12 +44,22 @@ func authSetup(t *testing.T, appURL string, claims services.GoogleClaims, exchEr
 		RedirectURL: "http://localhost:5173/api/v1/auth/google/callback",
 		Scopes:      []string{"openid", "email", "profile"},
 	}
-	authSvc := services.NewAuthService(client)
+	authSvc := auth.NewService(client)
 	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
-	app.Use(middleware.Session(authSvc))
-	routes.Register(app, handlers.NewJobHandler(services.NewJobService(client)),
-		handlers.NewAuthHandler(authSvc, cfg, exch, appURL))
+	app.Use(auth.Session(authSvc))
+	auth.RegisterRoutes(app.Group("/api/v1"), auth.NewHandler(authSvc, cfg, exch, appURL))
 	return app, client, fx
+}
+
+// login creates a user with a session and returns its id and cookie header value.
+func login(t *testing.T, client *ent.Client, sub string) (int, string) {
+	t.Helper()
+	u := client.User.Create().SetEmail(sub + "@x.com").SetGoogleSub(sub).SaveX(t.Context())
+	token, err := auth.NewService(client).CreateSession(t.Context(), u.ID)
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	return u.ID, auth.SessionCookie + "=" + token
 }
 
 func setCookie(resp *http.Response, name string) string {
@@ -77,7 +85,7 @@ func cleared(t *testing.T, header string) {
 
 func startLogin(t *testing.T, app *fiber.App, returnTo string) (string, string) {
 	t.Helper()
-	resp := do(t, app, http.MethodGet, "/api/v1/auth/google?return_to="+url.QueryEscape(returnTo), nil)
+	resp := testutil.Do(t, app, http.MethodGet, "/api/v1/auth/google?return_to="+url.QueryEscape(returnTo), nil)
 	attest.Equal(t, resp.StatusCode, http.StatusFound)
 	loc := resp.Header.Get("Location")
 	if !strings.HasPrefix(loc, "https://accounts.example/auth") {
@@ -99,15 +107,15 @@ func startLogin(t *testing.T, app *fiber.App, returnTo string) (string, string) 
 
 func callback(t *testing.T, app *fiber.App, cookie, query string) *http.Response {
 	t.Helper()
-	return doAs(t, app, cookie, http.MethodGet, "/api/v1/auth/google/callback?"+query, nil)
+	return testutil.DoAs(t, app, cookie, http.MethodGet, "/api/v1/auth/google/callback?"+query, nil)
 }
 
-var okClaims = services.GoogleClaims{Sub: "g1", Email: "a@x.com", Name: "A", EmailVerified: true}
+var okClaims = auth.GoogleClaims{Sub: "g1", Email: "a@x.com", Name: "A", EmailVerified: true}
 
 func TestAuthHandlers(t *testing.T) {
 	t.Run("Callback", func(t *testing.T) {
 		t.Run("Success", func(t *testing.T) {
-			app, client, fx := authSetup(t, testAppURL, okClaims, nil)
+			app, client, fx := setupApp(t, testAppURL, okClaims, nil)
 			sc, state := startLogin(t, app, "/jobs/12?x=1")
 			resp := callback(t, app, sc, "code=c&state="+url.QueryEscape(state))
 
@@ -128,21 +136,21 @@ func TestAuthHandlers(t *testing.T) {
 				t.Fatal("verifier not passed to exchange")
 			}
 
-			me := doAs(t, app, strings.SplitN(sess, ";", 2)[0], http.MethodGet, "/api/v1/auth/me", nil)
+			me := testutil.DoAs(t, app, strings.SplitN(sess, ";", 2)[0], http.MethodGet, "/api/v1/auth/me", nil)
 			attest.Equal(t, me.StatusCode, http.StatusOK)
 			var body struct {
 				ID    int
 				Email string
 				Name  string
 			}
-			decode(t, me, &body)
+			testutil.Decode(t, me, &body)
 			attest.Equal(t, body.Email, "a@x.com")
 			attest.Equal(t, body.Name, "A")
 			attest.True(t, body.ID != 0)
 		})
 
 		t.Run("SecureWhenHTTPS", func(t *testing.T) {
-			app, _, _ := authSetup(t, "https://carrier.app", okClaims, nil)
+			app, _, _ := setupApp(t, "https://carrier.app", okClaims, nil)
 			sc, state := startLogin(t, app, "/")
 			resp := callback(t, app, sc, "code=c&state="+url.QueryEscape(state))
 			attest.Equal(t, resp.StatusCode, http.StatusFound)
@@ -152,7 +160,7 @@ func TestAuthHandlers(t *testing.T) {
 		})
 
 		t.Run("StateMismatch", func(t *testing.T) {
-			app, _, fx := authSetup(t, testAppURL, okClaims, nil)
+			app, _, fx := setupApp(t, testAppURL, okClaims, nil)
 			sc, _ := startLogin(t, app, "/")
 			resp := callback(t, app, sc, "code=c&state=wrong")
 			attest.Equal(t, resp.StatusCode, http.StatusBadRequest)
@@ -161,7 +169,7 @@ func TestAuthHandlers(t *testing.T) {
 		})
 
 		t.Run("MissingStateCookie", func(t *testing.T) {
-			app, _, _ := authSetup(t, testAppURL, okClaims, nil)
+			app, _, _ := setupApp(t, testAppURL, okClaims, nil)
 			_, state := startLogin(t, app, "/")
 			resp := callback(t, app, "", "code=c&state="+url.QueryEscape(state))
 			attest.Equal(t, resp.StatusCode, http.StatusBadRequest)
@@ -169,7 +177,7 @@ func TestAuthHandlers(t *testing.T) {
 		})
 
 		t.Run("UserCancelled", func(t *testing.T) {
-			app, _, fx := authSetup(t, testAppURL, okClaims, nil)
+			app, _, fx := setupApp(t, testAppURL, okClaims, nil)
 			sc, state := startLogin(t, app, "/jobs/3")
 			resp := callback(t, app, sc, "error=access_denied&state="+url.QueryEscape(state))
 			attest.Equal(t, resp.StatusCode, http.StatusFound)
@@ -181,7 +189,7 @@ func TestAuthHandlers(t *testing.T) {
 		t.Run("EmailNotVerified", func(t *testing.T) {
 			c := okClaims
 			c.EmailVerified = false
-			app, client, _ := authSetup(t, testAppURL, c, nil)
+			app, client, _ := setupApp(t, testAppURL, c, nil)
 			sc, state := startLogin(t, app, "/")
 			resp := callback(t, app, sc, "code=c&state="+url.QueryEscape(state))
 			attest.Equal(t, resp.StatusCode, http.StatusForbidden)
@@ -190,7 +198,7 @@ func TestAuthHandlers(t *testing.T) {
 		})
 
 		t.Run("ExchangeError", func(t *testing.T) {
-			app, _, _ := authSetup(t, testAppURL, services.GoogleClaims{}, errors.New("boom"))
+			app, _, _ := setupApp(t, testAppURL, auth.GoogleClaims{}, errors.New("boom"))
 			sc, state := startLogin(t, app, "/")
 			resp := callback(t, app, sc, "code=c&state="+url.QueryEscape(state))
 			attest.Equal(t, resp.StatusCode, http.StatusBadRequest)
@@ -210,7 +218,7 @@ func TestAuthHandlers(t *testing.T) {
 		}
 		for i, tc := range cases {
 			t.Run(fmt.Sprintf("case%d", i), func(t *testing.T) {
-				app, _, _ := authSetup(t, testAppURL, okClaims, nil)
+				app, _, _ := setupApp(t, testAppURL, okClaims, nil)
 				sc, state := startLogin(t, app, tc.in)
 				resp := callback(t, app, sc, "code=c&state="+url.QueryEscape(state))
 				attest.Equal(t, resp.Header.Get("Location"), testAppURL+tc.want)
@@ -219,30 +227,30 @@ func TestAuthHandlers(t *testing.T) {
 	})
 
 	t.Run("Logout", func(t *testing.T) {
-		app, client, _ := authSetup(t, testAppURL, okClaims, nil)
+		app, client, _ := setupApp(t, testAppURL, okClaims, nil)
 		_, cookie := login(t, client, "g2")
 
-		resp := doAs(t, app, cookie, http.MethodPost, "/api/v1/auth/logout", nil)
+		resp := testutil.DoAs(t, app, cookie, http.MethodPost, "/api/v1/auth/logout", nil)
 		attest.Equal(t, resp.StatusCode, http.StatusNoContent)
 		cleared(t, setCookie(resp, "session"))
 
-		me := doAs(t, app, cookie, http.MethodGet, "/api/v1/auth/me", nil)
+		me := testutil.DoAs(t, app, cookie, http.MethodGet, "/api/v1/auth/me", nil)
 		attest.Equal(t, me.StatusCode, http.StatusUnauthorized)
 
-		again := do(t, app, http.MethodPost, "/api/v1/auth/logout", nil)
+		again := testutil.Do(t, app, http.MethodPost, "/api/v1/auth/logout", nil)
 		attest.Equal(t, again.StatusCode, http.StatusNoContent)
 	})
 
 	t.Run("Logout/NoCookieSetsNoCookie", func(t *testing.T) {
-		app, _, _ := authSetup(t, testAppURL, okClaims, nil)
-		resp := do(t, app, http.MethodPost, "/api/v1/auth/logout", nil)
+		app, _, _ := setupApp(t, testAppURL, okClaims, nil)
+		resp := testutil.Do(t, app, http.MethodPost, "/api/v1/auth/logout", nil)
 		attest.Equal(t, resp.StatusCode, http.StatusNoContent)
 		attest.Equal(t, setCookie(resp, "session"), "")
 	})
 
 	t.Run("Me/Anonymous401", func(t *testing.T) {
-		app, _, _ := authSetup(t, testAppURL, okClaims, nil)
-		resp := do(t, app, http.MethodGet, "/api/v1/auth/me", nil)
+		app, _, _ := setupApp(t, testAppURL, okClaims, nil)
+		resp := testutil.Do(t, app, http.MethodGet, "/api/v1/auth/me", nil)
 		attest.Equal(t, resp.StatusCode, http.StatusUnauthorized)
 	})
 }

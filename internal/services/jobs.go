@@ -106,12 +106,11 @@ func (s *JobService) ListJobs(ctx context.Context, userID int, p ListJobsParams)
 		return nil, err
 	}
 
-	jobs, err := q.
-		Order(job.ByID()).
-		WithApplications(forUser(userID)).
-		Offset((p.Page - 1) * p.Limit).
-		Limit(p.Limit).
-		All(ctx)
+	q = q.Order(job.ByID()).Offset((p.Page - 1) * p.Limit).Limit(p.Limit)
+	if userID != 0 {
+		q = q.WithApplications(forUser(userID))
+	}
+	jobs, err := q.All(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -129,8 +128,13 @@ func forUser(userID int) func(*ent.ApplicationQuery) {
 	return func(q *ent.ApplicationQuery) { q.Where(application.UserID(userID)) }
 }
 
+// GetJob loads a job; userID 0 means anonymous (no applications edge).
 func (s *JobService) GetJob(ctx context.Context, userID, id int) (*ent.Job, error) {
-	return s.db.Job.Query().Where(job.ID(id)).WithApplications(forUser(userID)).Only(ctx)
+	q := s.db.Job.Query().Where(job.ID(id))
+	if userID != 0 {
+		q = q.WithApplications(forUser(userID))
+	}
+	return q.Only(ctx)
 }
 
 func (s *JobService) CreateJob(ctx context.Context, input CreateJobInput) (*ent.Job, error) {
@@ -210,8 +214,4 @@ func (s *JobService) DeleteStale(ctx context.Context, source string, before time
 	return s.db.Job.Delete().
 		Where(job.Source(source), job.ScrapedAtLT(before), job.Not(job.HasApplications())).
 		Exec(ctx)
-}
-
-func (s *JobService) DeleteJob(ctx context.Context, id int) error {
-	return s.db.Job.DeleteOneID(id).Exec(ctx)
 }

@@ -3,9 +3,9 @@
 	import JobMeta from '$lib/components/JobMeta.svelte';
 	import StatusSelect from '$lib/components/StatusSelect.svelte';
 	import NotesEditor from '$lib/components/NotesEditor.svelte';
-	import DeleteButton from '$lib/components/DeleteButton.svelte';
 	import { applicationOf } from '$lib/types';
-	import { saveApplication, deleteApplication } from '$lib/api';
+	import { saveApplication, deleteApplication, signInHref } from '$lib/api';
+	import { page } from '$app/state';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -83,6 +83,16 @@
 							Remove from my jobs
 						</button>
 					</div>
+				{:else if !page.data.user}
+					<div>
+						<a
+							href={signInHref(page.url)}
+							data-sveltekit-reload
+							class="inline-block rounded-lg bg-blue-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
+						>
+							Sign in to save
+						</a>
+					</div>
 				{:else}
 					<div>
 						<button
@@ -98,10 +108,6 @@
 					<p class="text-xs text-red-600">{error}</p>
 				{/if}
 			</div>
-		</div>
-
-		<div class="flex justify-end">
-			<DeleteButton id={data.job.id} />
 		</div>
 	</div>
 {/key}

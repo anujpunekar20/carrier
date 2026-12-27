@@ -23,6 +23,10 @@ func main() {
 		log.Fatal(err)
 	}
 
+	if cfg.GoogleClientID == "" || cfg.GoogleClientSecret == "" || cfg.AppURL == "" {
+		log.Fatal("GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and APP_URL must be set")
+	}
+
 	client, err := database.NewDB(*cfg)
 	if err != nil {
 		log.Fatal(err)
@@ -36,17 +40,14 @@ func main() {
 		log.Fatalf("failed to run migrations: %v", err)
 	}
 
-	u, err := services.NewUserService(client).EnsureUser(context.Background(), "local@carrier.local")
-	if err != nil {
-		log.Fatalf("failed to ensure local user: %v", err)
-	}
-
 	svc := services.NewJobService(client)
 	handler := handlers.NewJobHandler(svc)
 	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
-	middleware.Register(app)
-	app.Use(middleware.LocalUser(u.ID)) // Phase D replaces this with session auth
-	routes.Register(app, handler)
+	authSvc := services.NewAuthService(client)
+	oauthCfg, exchange := services.NewGoogle(cfg.GoogleClientID, cfg.GoogleClientSecret, cfg.AppURL+"/api/v1/auth/google/callback")
+	middleware.Register(app, cfg.AppURL)
+	app.Use(middleware.Session(authSvc))
+	routes.Register(app, handler, handlers.NewAuthHandler(authSvc, oauthCfg, exchange, cfg.AppURL))
 
 	go func() {
 		if err := app.Listen(":3000"); err != nil {

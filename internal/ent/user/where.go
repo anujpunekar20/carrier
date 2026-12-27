@@ -60,6 +60,16 @@ func Email(v string) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldEmail, v))
 }
 
+// GoogleSub applies equality check predicate on the "google_sub" field. It's identical to GoogleSubEQ.
+func GoogleSub(v string) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldGoogleSub, v))
+}
+
+// Name applies equality check predicate on the "name" field. It's identical to NameEQ.
+func Name(v string) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldName, v))
+}
+
 // CreatedAt applies equality check predicate on the "created_at" field. It's identical to CreatedAtEQ.
 func CreatedAt(v time.Time) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldCreatedAt, v))
@@ -130,6 +140,156 @@ func EmailContainsFold(v string) predicate.User {
 	return predicate.User(sql.FieldContainsFold(FieldEmail, v))
 }
 
+// GoogleSubEQ applies the EQ predicate on the "google_sub" field.
+func GoogleSubEQ(v string) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldGoogleSub, v))
+}
+
+// GoogleSubNEQ applies the NEQ predicate on the "google_sub" field.
+func GoogleSubNEQ(v string) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldGoogleSub, v))
+}
+
+// GoogleSubIn applies the In predicate on the "google_sub" field.
+func GoogleSubIn(vs ...string) predicate.User {
+	return predicate.User(sql.FieldIn(FieldGoogleSub, vs...))
+}
+
+// GoogleSubNotIn applies the NotIn predicate on the "google_sub" field.
+func GoogleSubNotIn(vs ...string) predicate.User {
+	return predicate.User(sql.FieldNotIn(FieldGoogleSub, vs...))
+}
+
+// GoogleSubGT applies the GT predicate on the "google_sub" field.
+func GoogleSubGT(v string) predicate.User {
+	return predicate.User(sql.FieldGT(FieldGoogleSub, v))
+}
+
+// GoogleSubGTE applies the GTE predicate on the "google_sub" field.
+func GoogleSubGTE(v string) predicate.User {
+	return predicate.User(sql.FieldGTE(FieldGoogleSub, v))
+}
+
+// GoogleSubLT applies the LT predicate on the "google_sub" field.
+func GoogleSubLT(v string) predicate.User {
+	return predicate.User(sql.FieldLT(FieldGoogleSub, v))
+}
+
+// GoogleSubLTE applies the LTE predicate on the "google_sub" field.
+func GoogleSubLTE(v string) predicate.User {
+	return predicate.User(sql.FieldLTE(FieldGoogleSub, v))
+}
+
+// GoogleSubContains applies the Contains predicate on the "google_sub" field.
+func GoogleSubContains(v string) predicate.User {
+	return predicate.User(sql.FieldContains(FieldGoogleSub, v))
+}
+
+// GoogleSubHasPrefix applies the HasPrefix predicate on the "google_sub" field.
+func GoogleSubHasPrefix(v string) predicate.User {
+	return predicate.User(sql.FieldHasPrefix(FieldGoogleSub, v))
+}
+
+// GoogleSubHasSuffix applies the HasSuffix predicate on the "google_sub" field.
+func GoogleSubHasSuffix(v string) predicate.User {
+	return predicate.User(sql.FieldHasSuffix(FieldGoogleSub, v))
+}
+
+// GoogleSubIsNil applies the IsNil predicate on the "google_sub" field.
+func GoogleSubIsNil() predicate.User {
+	return predicate.User(sql.FieldIsNull(FieldGoogleSub))
+}
+
+// GoogleSubNotNil applies the NotNil predicate on the "google_sub" field.
+func GoogleSubNotNil() predicate.User {
+	return predicate.User(sql.FieldNotNull(FieldGoogleSub))
+}
+
+// GoogleSubEqualFold applies the EqualFold predicate on the "google_sub" field.
+func GoogleSubEqualFold(v string) predicate.User {
+	return predicate.User(sql.FieldEqualFold(FieldGoogleSub, v))
+}
+
+// GoogleSubContainsFold applies the ContainsFold predicate on the "google_sub" field.
+func GoogleSubContainsFold(v string) predicate.User {
+	return predicate.User(sql.FieldContainsFold(FieldGoogleSub, v))
+}
+
+// NameEQ applies the EQ predicate on the "name" field.
+func NameEQ(v string) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldName, v))
+}
+
+// NameNEQ applies the NEQ predicate on the "name" field.
+func NameNEQ(v string) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldName, v))
+}
+
+// NameIn applies the In predicate on the "name" field.
+func NameIn(vs ...string) predicate.User {
+	return predicate.User(sql.FieldIn(FieldName, vs...))
+}
+
+// NameNotIn applies the NotIn predicate on the "name" field.
+func NameNotIn(vs ...string) predicate.User {
+	return predicate.User(sql.FieldNotIn(FieldName, vs...))
+}
+
+// NameGT applies the GT predicate on the "name" field.
+func NameGT(v string) predicate.User {
+	return predicate.User(sql.FieldGT(FieldName, v))
+}
+
+// NameGTE applies the GTE predicate on the "name" field.
+func NameGTE(v string) predicate.User {
+	return predicate.User(sql.FieldGTE(FieldName, v))
+}
+
+// NameLT applies the LT predicate on the "name" field.
+func NameLT(v string) predicate.User {
+	return predicate.User(sql.FieldLT(FieldName, v))
+}
+
+// NameLTE applies the LTE predicate on the "name" field.
+func NameLTE(v string) predicate.User {
+	return predicate.User(sql.FieldLTE(FieldName, v))
+}
+
+// NameContains applies the Contains predicate on the "name" field.
+func NameContains(v string) predicate.User {
+	return predicate.User(sql.FieldContains(FieldName, v))
+}
+
+// NameHasPrefix applies the HasPrefix predicate on the "name" field.
+func NameHasPrefix(v string) predicate.User {
+	return predicate.User(sql.FieldHasPrefix(FieldName, v))
+}
+
+// NameHasSuffix applies the HasSuffix predicate on the "name" field.
+func NameHasSuffix(v string) predicate.User {
+	return predicate.User(sql.FieldHasSuffix(FieldName, v))
+}
+
+// NameIsNil applies the IsNil predicate on the "name" field.
+func NameIsNil() predicate.User {
+	return predicate.User(sql.FieldIsNull(FieldName))
+}
+
+// NameNotNil applies the NotNil predicate on the "name" field.
+func NameNotNil() predicate.User {
+	return predicate.User(sql.FieldNotNull(FieldName))
+}
+
+// NameEqualFold applies the EqualFold predicate on the "name" field.
+func NameEqualFold(v string) predicate.User {
+	return predicate.User(sql.FieldEqualFold(FieldName, v))
+}
+
+// NameContainsFold applies the ContainsFold predicate on the "name" field.
+func NameContainsFold(v string) predicate.User {
+	return predicate.User(sql.FieldContainsFold(FieldName, v))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldCreatedAt, v))
@@ -185,6 +345,29 @@ func HasApplications() predicate.User {
 func HasApplicationsWith(preds ...predicate.Application) predicate.User {
 	return predicate.User(func(s *sql.Selector) {
 		step := newApplicationsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasSessions applies the HasEdge predicate on the "sessions" edge.
+func HasSessions() predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, SessionsTable, SessionsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasSessionsWith applies the HasEdge predicate on the "sessions" edge with a given conditions (other predicates).
+func HasSessionsWith(preds ...predicate.Session) predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := newSessionsStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

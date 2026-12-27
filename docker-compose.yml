@@ -23,6 +23,9 @@ services:
       DB_USER: anuj
       DB_PASSWORD: password
       DB_NAME: carrier
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
+      APP_URL: ${APP_URL}
     depends_on:
       db:
         condition: service_healthy

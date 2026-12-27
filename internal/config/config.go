@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/joho/godotenv"
 )
@@ -13,6 +14,10 @@ type Config struct {
 	DBUser     string
 	DBPassword string
 	DBName     string
+	AppURL     string
+
+	GoogleClientID     string
+	GoogleClientSecret string
 }
 
 // Returns config reading from environment, optionally seeded from envFile if it exists.
@@ -28,5 +33,9 @@ func NewConfig(envFile string) (*Config, error) {
 		DBUser:     os.Getenv("DB_USER"),
 		DBPassword: os.Getenv("DB_PASSWORD"),
 		DBName:     os.Getenv("DB_NAME"),
+		AppURL:     strings.TrimRight(os.Getenv("APP_URL"), "/"),
+
+		GoogleClientID:     os.Getenv("GOOGLE_CLIENT_ID"),
+		GoogleClientSecret: os.Getenv("GOOGLE_CLIENT_SECRET"),
 	}, nil
 }

@@ -24,8 +24,8 @@ func ErrorHandler(c fiber.Ctx, err error) error {
 }
 
 // Register attaches global middleware to app in order: recover → logger → cors.
-func Register(app *fiber.App) {
+func Register(app *fiber.App, appURL string) {
 	app.Use(recover.New())
 	app.Use(logger.New())
-	app.Use(cors.New())
+	app.Use(cors.New(cors.Config{AllowOrigins: []string{appURL}, AllowCredentials: true}))
 }

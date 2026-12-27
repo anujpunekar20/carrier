@@ -13,7 +13,7 @@ import (
 
 func newApp() *fiber.App {
 	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
-	middleware.Register(app)
+	middleware.Register(app, "http://localhost:5173")
 	return app
 }
 
@@ -57,16 +57,26 @@ func TestRecoverMiddleware(t *testing.T) {
 }
 
 func TestCORSMiddleware(t *testing.T) {
-	app := newApp()
-	app.Get("/ping", func(c fiber.Ctx) error {
-		return c.SendString("pong")
-	})
+	origin := func(t *testing.T, o string) *http.Response {
+		t.Helper()
+		app := newApp()
+		app.Get("/ping", func(c fiber.Ctx) error { return c.SendString("pong") })
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/ping", nil)
+		req.Header.Set("Origin", o)
+		resp, err := app.Test(req)
+		attest.Ok(t, err)
+		t.Cleanup(func() { _ = resp.Body.Close() })
+		return resp
+	}
 
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/ping", nil)
-	req.Header.Set("Origin", "http://localhost:5173")
-	resp, err := app.Test(req)
-	attest.Ok(t, err)
-	defer resp.Body.Close() //nolint:errcheck
-	attest.Equal(t, resp.StatusCode, http.StatusOK)
-	attest.Equal(t, resp.Header.Get("Access-Control-Allow-Origin"), "*")
+	t.Run("AllowedOrigin", func(t *testing.T) {
+		resp := origin(t, "http://localhost:5173")
+		attest.Equal(t, resp.StatusCode, http.StatusOK)
+		attest.Equal(t, resp.Header.Get("Access-Control-Allow-Origin"), "http://localhost:5173")
+		attest.Equal(t, resp.Header.Get("Access-Control-Allow-Credentials"), "true")
+	})
+	t.Run("OtherOrigin", func(t *testing.T) {
+		resp := origin(t, "https://evil.com")
+		attest.Equal(t, resp.Header.Get("Access-Control-Allow-Origin"), "")
+	})
 }

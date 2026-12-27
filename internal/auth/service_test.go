@@ -1,4 +1,4 @@
-package services_test
+package auth_test
 
 import (
 	"crypto/sha256"
@@ -7,16 +7,21 @@ import (
 	"testing"
 	"time"
 
+	"github.com/anujpunekar20/carrier/internal/auth"
 	"github.com/anujpunekar20/carrier/internal/ent"
-	"github.com/anujpunekar20/carrier/internal/services"
 	"github.com/anujpunekar20/carrier/internal/testutil"
 	"go.akshayshah.org/attest"
 )
 
-func authSetup(t *testing.T) (*services.AuthService, *ent.Client) {
+func authSetup(t *testing.T) (*auth.Service, *ent.Client) {
 	t.Helper()
 	client := testutil.NewClient(t)
-	return services.NewAuthService(client), client
+	return auth.NewService(client), client
+}
+
+func newUser(t *testing.T, client *ent.Client, email string) *ent.User {
+	t.Helper()
+	return client.User.Create().SetEmail(email).SaveX(t.Context())
 }
 
 func TestAuthService(t *testing.T) {
@@ -62,7 +67,7 @@ func TestAuthService(t *testing.T) {
 		sum := sha256.Sum256([]byte(token))
 		attest.Equal(t, s.TokenHash, hex.EncodeToString(sum[:]))
 		attest.False(t, s.TokenHash == token)
-		attest.True(t, s.ExpiresAt.Sub(time.Now().Add(services.SessionTTL)).Abs() < time.Minute)
+		attest.True(t, s.ExpiresAt.Sub(time.Now().Add(auth.SessionTTL)).Abs() < time.Minute)
 	})
 	t.Run("SessionUser/Valid", func(t *testing.T) {
 		svc, client := authSetup(t)

@@ -1,4 +1,4 @@
-package middleware_test
+package auth_test
 
 import (
 	"io"
@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/anujpunekar20/carrier/internal/auth"
 	"github.com/anujpunekar20/carrier/internal/middleware"
-	"github.com/anujpunekar20/carrier/internal/services"
 	"github.com/anujpunekar20/carrier/internal/testutil"
 	"github.com/gofiber/fiber/v3"
 	"go.akshayshah.org/attest"
@@ -21,7 +21,7 @@ func TestSession(t *testing.T) {
 		t.Helper()
 		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/me", nil)
 		if cookie != "" {
-			req.Header.Set("Cookie", services.SessionCookie+"="+cookie)
+			req.Header.Set("Cookie", auth.SessionCookie+"="+cookie)
 		}
 		resp, err := app.Test(req)
 		attest.Ok(t, err)
@@ -29,18 +29,18 @@ func TestSession(t *testing.T) {
 		b, _ := io.ReadAll(resp.Body)
 		return resp.StatusCode, string(b)
 	}
-	build := func(t *testing.T) (*fiber.App, *services.AuthService, int) {
+	build := func(t *testing.T) (*fiber.App, *auth.Service, int) {
 		t.Helper()
 		client := testutil.NewClient(t)
-		auth := services.NewAuthService(client)
-		u, err := auth.UpsertGoogleUser(t.Context(), "sub", "a@x.com", "A")
+		svc := auth.NewService(client)
+		u, err := svc.UpsertGoogleUser(t.Context(), "sub", "a@x.com", "A")
 		attest.Ok(t, err)
 		app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
-		app.Use(middleware.Session(auth))
+		app.Use(auth.Session(svc))
 		echo := func(c fiber.Ctx) error { return c.SendString(strconv.Itoa(fiber.Locals[int](c, "user_id"))) }
 		app.Get("/me", echo)
-		app.Get("/protected", middleware.RequireUser, echo)
-		return app, auth, u.ID
+		app.Get("/protected", auth.RequireUser, echo)
+		return app, svc, u.ID
 	}
 
 	t.Run("NoCookie", func(t *testing.T) {
@@ -49,8 +49,8 @@ func TestSession(t *testing.T) {
 		attest.Equal(t, body, "0")
 	})
 	t.Run("ValidCookie", func(t *testing.T) {
-		app, auth, uid := build(t)
-		tok, err := auth.CreateSession(t.Context(), uid)
+		app, svc, uid := build(t)
+		tok, err := svc.CreateSession(t.Context(), uid)
 		attest.Ok(t, err)
 		_, body := get(t, app, tok)
 		attest.Equal(t, body, strconv.Itoa(uid))
@@ -62,14 +62,14 @@ func TestSession(t *testing.T) {
 	})
 	t.Run("ExpiredCookie", func(t *testing.T) {
 		client := testutil.NewClient(t)
-		auth := services.NewAuthService(client)
-		u, err := auth.UpsertGoogleUser(t.Context(), "sub", "a@x.com", "A")
+		svc := auth.NewService(client)
+		u, err := svc.UpsertGoogleUser(t.Context(), "sub", "a@x.com", "A")
 		attest.Ok(t, err)
-		tok, err := auth.CreateSession(t.Context(), u.ID)
+		tok, err := svc.CreateSession(t.Context(), u.ID)
 		attest.Ok(t, err)
 		client.Session.Update().SetExpiresAt(time.Now().Add(-time.Hour)).ExecX(t.Context())
 		app := fiber.New()
-		app.Use(middleware.Session(auth))
+		app.Use(auth.Session(svc))
 		app.Get("/me", func(c fiber.Ctx) error { return c.SendString(strconv.Itoa(fiber.Locals[int](c, "user_id"))) })
 		_, body := get(t, app, tok)
 		attest.Equal(t, body, "0")
@@ -85,11 +85,11 @@ func TestSession(t *testing.T) {
 		attest.Equal(t, string(b), `{"error":"sign in required"}`)
 	})
 	t.Run("RequireUser/SignedIn", func(t *testing.T) {
-		app, auth, uid := build(t)
-		tok, err := auth.CreateSession(t.Context(), uid)
+		app, svc, uid := build(t)
+		tok, err := svc.CreateSession(t.Context(), uid)
 		attest.Ok(t, err)
 		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/protected", nil)
-		req.Header.Set("Cookie", services.SessionCookie+"="+tok)
+		req.Header.Set("Cookie", auth.SessionCookie+"="+tok)
 		resp, err := app.Test(req)
 		attest.Ok(t, err)
 		defer resp.Body.Close() //nolint:errcheck

@@ -26,12 +26,18 @@ func NewLever(client *http.Client, baseURL string, companies []Company) *Lever {
 func DefaultLever() *Lever {
 	return NewLever(&http.Client{Timeout: 30 * time.Second}, "https://api.lever.co", []Company{
 		// India (verified 2026-12-07)
-		{Slug: "meesho", Name: "Meesho"}, {Slug: "zeta", Name: "Zeta"},
-		{Slug: "paytm", Name: "Paytm"}, {Slug: "mindtickle", Name: "Mindtickle"},
-		{Slug: "cred", Name: "CRED"}, {Slug: "fampay", Name: "FamPay"},
-		{Slug: "spotify", Name: "Spotify"}, {Slug: "palantir", Name: "Palantir"},
-		{Slug: "zoox", Name: "Zoox"}, {Slug: "matchgroup", Name: "Match Group"},
-		{Slug: "outreach", Name: "Outreach"}, {Slug: "ro", Name: "Ro"},
+		{Slug: "meesho", Name: "Meesho"},
+		{Slug: "zeta", Name: "Zeta"},
+		{Slug: "paytm", Name: "Paytm"},
+		{Slug: "mindtickle", Name: "Mindtickle"},
+		{Slug: "cred", Name: "CRED"},
+		{Slug: "fampay", Name: "FamPay"},
+		{Slug: "spotify", Name: "Spotify"},
+		{Slug: "palantir", Name: "Palantir"},
+		{Slug: "zoox", Name: "Zoox"},
+		{Slug: "matchgroup", Name: "Match Group"},
+		{Slug: "outreach", Name: "Outreach"},
+		{Slug: "ro", Name: "Ro"},
 	})
 }
 
@@ -68,6 +74,7 @@ func (l *Lever) fetch(ctx context.Context, c Company) ([]scraper.Job, error) {
 	if err := getJSON(ctx, l.client, fmt.Sprintf("%s/v0/postings/%s?mode=json", l.baseURL, c.Slug), &postings); err != nil {
 		return nil, err
 	}
+
 	jobs := make([]scraper.Job, 0, len(postings))
 	for i := range postings {
 		p := &postings[i]
@@ -86,7 +93,13 @@ func (l *Lever) fetch(ctx context.Context, c Company) ([]scraper.Job, error) {
 			j.PostedOn = &t
 		}
 		if s := p.SalaryRange; s != nil {
-			sal := fmt.Sprintf("%s %s–%s %s", s.Currency, strconv.FormatFloat(s.Min, 'f', -1, 64), strconv.FormatFloat(s.Max, 'f', -1, 64), s.Interval)
+			sal := fmt.Sprintf(
+				"%s %s–%s %s",
+				s.Currency,
+				strconv.FormatFloat(s.Min, 'f', -1, 64),
+				strconv.FormatFloat(s.Max, 'f', -1, 64),
+				s.Interval,
+			)
 			j.Salary = &sal
 		}
 		raw := p.Desc

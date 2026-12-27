@@ -8,9 +8,9 @@ import (
 	"github.com/anujpunekar20/carrier/internal/config"
 	"github.com/anujpunekar20/carrier/internal/database"
 	"github.com/anujpunekar20/carrier/internal/ent/migrate"
+	"github.com/anujpunekar20/carrier/internal/jobs"
 	"github.com/anujpunekar20/carrier/internal/scraper"
 	"github.com/anujpunekar20/carrier/internal/scraper/sites"
-	"github.com/anujpunekar20/carrier/internal/services"
 )
 
 func main() {
@@ -23,6 +23,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 
 	if err := client.Schema.Create(
@@ -35,7 +36,7 @@ func main() {
 		log.Fatalf("migrate: %v", err)
 	}
 
-	svc := services.NewJobService(client)
+	svc := jobs.NewService(client)
 
 	runner := scraper.NewRunner(
 		svc,

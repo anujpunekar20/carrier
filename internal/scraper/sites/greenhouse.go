@@ -26,15 +26,32 @@ func NewGreenhouse(client *http.Client, baseURL string, companies []Company) *Gr
 func DefaultGreenhouse() *Greenhouse {
 	return NewGreenhouse(&http.Client{Timeout: 30 * time.Second}, "https://boards-api.greenhouse.io", []Company{
 		// India engineering hubs (verified 2026-12-07)
-		{"rubrik", "Rubrik"}, {"purestorage", "Pure Storage"}, {"zscaler", "Zscaler"},
-		{"okta", "Okta"}, {"highradius", "HighRadius"}, {"inmobi", "InMobi"},
-		{"truefoundry", "TrueFoundry"}, {"netskope", "Netskope"},
-		{"stripe", "Stripe"}, {"airbnb", "Airbnb"}, {"cloudflare", "Cloudflare"},
-		{"datadog", "Datadog"}, {"figma", "Figma"}, {"discord", "Discord"},
-		{"gitlab", "GitLab"}, {"reddit", "Reddit"}, {"dropbox", "Dropbox"},
-		{"coinbase", "Coinbase"}, {"robinhood", "Robinhood"}, {"instacart", "Instacart"},
-		{"mongodb", "MongoDB"}, {"elastic", "Elastic"}, {"twilio", "Twilio"},
-		{"databricks", "Databricks"}, {"anthropic", "Anthropic"}, {"vercel", "Vercel"},
+		{"rubrik", "Rubrik"},
+		{"purestorage", "Pure Storage"},
+		{"zscaler", "Zscaler"},
+		{"okta", "Okta"},
+		{"highradius", "HighRadius"},
+		{"inmobi", "InMobi"},
+		{"truefoundry", "TrueFoundry"},
+		{"netskope", "Netskope"},
+		{"stripe", "Stripe"},
+		{"airbnb", "Airbnb"},
+		{"cloudflare", "Cloudflare"},
+		{"datadog", "Datadog"},
+		{"figma", "Figma"},
+		{"discord", "Discord"},
+		{"gitlab", "GitLab"},
+		{"reddit", "Reddit"},
+		{"dropbox", "Dropbox"},
+		{"coinbase", "Coinbase"},
+		{"robinhood", "Robinhood"},
+		{"instacart", "Instacart"},
+		{"mongodb", "MongoDB"},
+		{"elastic", "Elastic"},
+		{"twilio", "Twilio"},
+		{"databricks", "Databricks"},
+		{"anthropic", "Anthropic"},
+		{"vercel", "Vercel"},
 	})
 }
 
@@ -61,6 +78,7 @@ func (g *Greenhouse) fetch(ctx context.Context, c Company) ([]scraper.Job, error
 	if err := getJSON(ctx, g.client, fmt.Sprintf("%s/v1/boards/%s/jobs?content=true", g.baseURL, c.Slug), &resp); err != nil {
 		return nil, err
 	}
+
 	jobs := make([]scraper.Job, 0, len(resp.Jobs))
 	for i := range resp.Jobs {
 		gj := &resp.Jobs[i]

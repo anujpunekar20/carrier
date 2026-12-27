@@ -5,19 +5,19 @@ import (
 	"log"
 	"time"
 
-	"github.com/anujpunekar20/carrier/internal/services"
+	"github.com/anujpunekar20/carrier/internal/jobs"
 )
 
-// Runner orchestrates a set of Scrapers and persists results via JobService.
+// Runner orchestrates a set of Scrapers and persists results via jobs.Service.
 type Runner struct {
 	scrapers []Scraper
-	jobs     *services.JobService
+	svc      *jobs.Service
 }
 
 // NewRunner wires the runner. Follows the same constructor-injection pattern
-// as the rest of the codebase: *ent.Client → JobService → Runner.
-func NewRunner(jobs *services.JobService, scrapers ...Scraper) *Runner {
-	return &Runner{jobs: jobs, scrapers: scrapers}
+// as the rest of the codebase: *ent.Client → jobs.Service → Runner.
+func NewRunner(svc *jobs.Service, scrapers ...Scraper) *Runner {
+	return &Runner{svc: svc, scrapers: scrapers}
 }
 
 // RunAll runs every registered scraper sequentially.
@@ -29,7 +29,7 @@ func (r *Runner) RunAll(ctx context.Context) {
 }
 
 func (r *Runner) run(ctx context.Context, s Scraper) {
-	jobs, scrapeErr := s.Scrape(ctx)
+	scraped, scrapeErr := s.Scrape(ctx)
 	if scrapeErr != nil {
 		log.Printf("[scraper] %s: scrape error: %v", s.Name(), scrapeErr)
 	}
@@ -37,12 +37,12 @@ func (r *Runner) run(ctx context.Context, s Scraper) {
 	now := time.Now()
 	created, updated, failed, skipped := 0, 0, 0, 0
 
-	for _, j := range jobs {
+	for _, j := range scraped {
 		if !IsTechRole(j.Title) {
 			skipped++
 			continue
 		}
-		isNew, err := r.jobs.UpsertScrapedJob(ctx, services.CreateJobInput{
+		isNew, err := r.svc.UpsertScrapedJob(ctx, jobs.CreateJobInput{
 			Title:           j.Title,
 			Company:         j.Company,
 			URL:             j.URL,
@@ -72,7 +72,7 @@ func (r *Runner) run(ctx context.Context, s Scraper) {
 	pruned := 0
 	if scrapeErr == nil {
 		var err error
-		if pruned, err = r.jobs.DeleteStale(ctx, s.Name(), now); err != nil {
+		if pruned, err = r.svc.DeleteStale(ctx, s.Name(), now); err != nil {
 			log.Printf("[scraper] %s: prune: %v", s.Name(), err)
 		}
 	}

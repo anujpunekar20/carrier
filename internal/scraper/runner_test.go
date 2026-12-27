@@ -9,17 +9,17 @@ import (
 	"github.com/anujpunekar20/carrier/internal/ent"
 	"github.com/anujpunekar20/carrier/internal/ent/application"
 	"github.com/anujpunekar20/carrier/internal/ent/job"
+	"github.com/anujpunekar20/carrier/internal/jobs"
 	"github.com/anujpunekar20/carrier/internal/scraper"
-	"github.com/anujpunekar20/carrier/internal/services"
 	"github.com/anujpunekar20/carrier/internal/testutil"
 	"go.akshayshah.org/attest"
 )
 
-// setup creates an isolated in-memory SQLite DB and returns the ent client and JobService.
-func setup(t *testing.T) (*ent.Client, *services.JobService) {
+// setup creates an isolated in-memory SQLite DB and returns the ent client and jobs.Service.
+func setup(t *testing.T) (*ent.Client, *jobs.Service) {
 	t.Helper()
 	client := testutil.NewClient(t)
-	return client, services.NewJobService(client)
+	return client, jobs.NewService(client)
 }
 
 // stubScraper implements Scraper with canned data for use in tests.

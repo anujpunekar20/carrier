@@ -14,6 +14,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/anujpunekar20/carrier/internal/ent/application"
 	"github.com/anujpunekar20/carrier/internal/ent/job"
+	"github.com/anujpunekar20/carrier/internal/ent/session"
 	"github.com/anujpunekar20/carrier/internal/ent/user"
 )
 
@@ -77,6 +78,7 @@ func checkColumn(t, c string) error {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
 			application.Table: application.ValidColumn,
 			job.Table:         job.ValidColumn,
+			session.Table:     session.ValidColumn,
 			user.Table:        user.ValidColumn,
 		})
 	})

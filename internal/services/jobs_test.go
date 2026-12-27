@@ -335,24 +335,14 @@ func TestJobService(t *testing.T) {
 		}
 	})
 
-	t.Run("DeleteJob/CascadesApplications", func(t *testing.T) {
+	t.Run("JobDelete/CascadesApplications", func(t *testing.T) {
 		svc, client := setup(t)
 		u := newUser(t, client, "a@x")
 		j := create(t, svc, services.CreateJobInput{Title: "Go Dev", Company: "Acme"})
 		_, err := svc.UpsertApplication(t.Context(), u.ID, j.ID, services.ApplicationInput{})
 		attest.Ok(t, err)
 
-		attest.Ok(t, svc.DeleteJob(t.Context(), j.ID))
+		attest.Ok(t, client.Job.DeleteOneID(j.ID).Exec(t.Context()))
 		attest.Equal(t, client.Application.Query().CountX(t.Context()), 0)
-	})
-
-	t.Run("DeleteJob", func(t *testing.T) {
-		svc, _ := setup(t)
-		j := create(t, svc, services.CreateJobInput{Title: "Go Dev", Company: "Acme"})
-
-		attest.Ok(t, svc.DeleteJob(t.Context(), j.ID))
-		_, err := svc.GetJob(t.Context(), 0, j.ID)
-		attest.True(t, ent.IsNotFound(err))
-		attest.True(t, ent.IsNotFound(svc.DeleteJob(t.Context(), j.ID)))
 	})
 }

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { page } from '$app/state';
+
 	// Keep in sync with the scrapers registered in cmd/scraper/main.go.
 	const sources = [
 		'greenhouse',
@@ -68,15 +70,17 @@
 			<option value={s}>{s}</option>
 		{/each}
 	</select>
-	<select bind:value={f.status} onchange={emit} aria-label="My jobs" class={field}>
-		<option value="">All jobs</option>
-		<option value="any">Any tracked</option>
-		<option value="saved">Saved</option>
-		<option value="applied">Applied</option>
-		<option value="interview">Interview</option>
-		<option value="offer">Offer</option>
-		<option value="rejected">Rejected</option>
-	</select>
+	{#if page.data.user}
+		<select bind:value={f.status} onchange={emit} aria-label="My jobs" class={field}>
+			<option value="">All jobs</option>
+			<option value="any">Any tracked</option>
+			<option value="saved">Saved</option>
+			<option value="applied">Applied</option>
+			<option value="interview">Interview</option>
+			<option value="offer">Offer</option>
+			<option value="rejected">Rejected</option>
+		</select>
+	{/if}
 	<select bind:value={f.employment_type} onchange={emit} aria-label="Employment type" class={field}>
 		<option value="">All types</option>
 		<option value="full-time">Full-time</option>

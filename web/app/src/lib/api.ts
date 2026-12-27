@@ -1,4 +1,4 @@
-import type { AppStatus, Application, Job, ListJobsParams, ListJobsResult } from './types';
+import type { AppStatus, Application, Job, ListJobsParams, ListJobsResult, User } from './types';
 
 const BASE = '/api/v1';
 
@@ -50,6 +50,17 @@ export function deleteApplication(id: number): Promise<void> {
 	return request<void>(fetch, `/jobs/${id}/application`, { method: 'DELETE' });
 }
 
-export function deleteJob(id: number): Promise<void> {
-	return request<void>(fetch, `/jobs/${id}`, { method: 'DELETE' });
+export async function me(fetchFn: Fetch = fetch): Promise<User | null> {
+	const res = await fetchFn(`${BASE}/auth/me`);
+	if (res.status === 401) return null;
+	if (!res.ok) throw new Error(res.statusText);
+	return res.json();
+}
+
+export function logout(): Promise<void> {
+	return request<void>(fetch, '/auth/logout', { method: 'POST' });
+}
+
+export function signInHref(url: URL): string {
+	return `${BASE}/auth/google?return_to=${encodeURIComponent(url.pathname + url.search)}`;
 }

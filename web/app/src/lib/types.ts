@@ -15,6 +15,12 @@ export interface Job {
 	edges?: { applications?: Application[] };
 }
 
+export interface User {
+	id: number;
+	email: string;
+	name?: string;
+}
+
 export type AppStatus = 'saved' | 'applied' | 'interview' | 'offer' | 'rejected';
 
 export interface Application {

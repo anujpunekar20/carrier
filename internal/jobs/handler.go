@@ -35,6 +35,7 @@ func (h *Handler) ListJobs(c fiber.Ctx) error {
 	if params.Status != "" && !signedIn {
 		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "sign in required"})
 	}
+
 	result, err := h.service.ListJobs(c.Context(), uid, params)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
@@ -104,6 +105,7 @@ func (h *Handler) DeleteApplication(c fiber.Ctx) error {
 	if err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid id"})
 	}
+
 	uid, _ := auth.CurrentUserID(c) // routed behind RequireUser
 	if err := h.service.DeleteApplication(c.Context(), uid, id); err != nil {
 		if ent.IsNotFound(err) {

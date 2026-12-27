@@ -98,7 +98,10 @@ func (s *Service) ListJobs(ctx context.Context, userID int, p ListJobsParams) (*
 	case p.Status == "any":
 		q = q.Where(job.HasApplicationsWith(application.UserID(userID)))
 	case application.StatusValidator(application.Status(p.Status)) == nil:
-		q = q.Where(job.HasApplicationsWith(application.UserID(userID), application.StatusEQ(application.Status(p.Status))))
+		q = q.Where(job.HasApplicationsWith(
+			application.UserID(userID),
+			application.StatusEQ(application.Status(p.Status)),
+		))
 	}
 
 	total, err := q.Clone().Count(ctx)
@@ -106,7 +109,9 @@ func (s *Service) ListJobs(ctx context.Context, userID int, p ListJobsParams) (*
 		return nil, err
 	}
 
-	q = q.Order(job.ByID()).Offset((p.Page - 1) * p.Limit).Limit(p.Limit)
+	q = q.Order(job.ByID()).
+		Offset((p.Page - 1) * p.Limit).
+		Limit(p.Limit)
 	if userID != 0 {
 		q = q.WithApplications(forUser(userID))
 	}
@@ -148,10 +153,13 @@ func (s *Service) CreateJob(ctx context.Context, input CreateJobInput) (*ent.Job
 func (s *Service) UpsertScrapedJob(ctx context.Context, input CreateJobInput) (created bool, err error) {
 	// ponytail: Exist + upsert is 2 queries/job; fine for a few hundred jobs per run.
 	// Postgres' RETURNING (xmax = 0) can tell insert vs update in one query if this gets hot.
-	exists, err := s.db.Job.Query().Where(job.URL(input.URL)).Exist(ctx)
+	exists, err := s.db.Job.Query().
+		Where(job.URL(input.URL)).
+		Exist(ctx)
 	if err != nil {
 		return false, err
 	}
+
 	if err := s.jobCreate(input).
 		OnConflictColumns(job.FieldURL).
 		Update(func(u *ent.JobUpsert) {

@@ -158,7 +158,12 @@ type Company struct{ Slug, Name string }
 
 // scrapeCompanies runs fetch for each company sequentially. A failing company is skipped and reported in the joined error; the
 // jobs from the others are still returned.
-func scrapeCompanies(ctx context.Context, source string, companies []Company, fetch func(context.Context, Company) ([]scraper.Job, error)) ([]scraper.Job, error) {
+func scrapeCompanies(
+	ctx context.Context,
+	source string,
+	companies []Company,
+	fetch func(context.Context, Company) ([]scraper.Job, error),
+) ([]scraper.Job, error) {
 	var jobs []scraper.Job
 	var errs []error
 	for _, c := range companies {

@@ -37,8 +37,13 @@ func (h *Handler) secure() bool { return strings.HasPrefix(h.appURL, "https://")
 
 func (h *Handler) clearCookie(c fiber.Ctx, name, path string) {
 	c.Cookie(&fiber.Cookie{
-		Name: name, Path: path, HTTPOnly: true, SameSite: "Lax", Secure: h.secure(),
-		Expires: time.Unix(0, 0), MaxAge: -1,
+		Name:     name,
+		Path:     path,
+		HTTPOnly: true,
+		SameSite: "Lax",
+		Secure:   h.secure(),
+		Expires:  time.Unix(0, 0),
+		MaxAge:   -1,
 	})
 }
 
@@ -46,9 +51,17 @@ func (h *Handler) clearCookie(c fiber.Ctx, name, path string) {
 func (h *Handler) Login(c fiber.Ctx) error {
 	state, verifier := oauth2.GenerateVerifier(), oauth2.GenerateVerifier()
 	c.Cookie(&fiber.Cookie{
-		Name: stateCookie, Path: "/api/v1/auth", HTTPOnly: true, SameSite: "Lax", Secure: h.secure(),
-		MaxAge: int(stateTTL.Seconds()),
-		Value:  url.Values{"s": {state}, "v": {verifier}, "r": {safeReturnTo(c.Query("return_to"))}}.Encode(),
+		Name:     stateCookie,
+		Path:     "/api/v1/auth",
+		HTTPOnly: true,
+		SameSite: "Lax",
+		Secure:   h.secure(),
+		MaxAge:   int(stateTTL.Seconds()),
+		Value: url.Values{
+			"s": {state},
+			"v": {verifier},
+			"r": {safeReturnTo(c.Query("return_to"))},
+		}.Encode(),
 	})
 	return c.Redirect().Status(fiber.StatusFound).To(h.oauth.AuthCodeURL(state, oauth2.S256ChallengeOption(verifier)))
 }
@@ -66,6 +79,7 @@ func (h *Handler) Callback(c fiber.Ctx) error {
 	if c.Query("error") != "" {
 		return c.Redirect().Status(fiber.StatusFound).To(back)
 	}
+
 	claims, err := h.exchange(c.Context(), c.Query("code"), cv.Get("v"))
 	if err != nil {
 		log.Printf("google exchange: %v", err)
@@ -74,17 +88,25 @@ func (h *Handler) Callback(c fiber.Ctx) error {
 	if !claims.EmailVerified {
 		return bad(fiber.StatusForbidden, "google account email not verified")
 	}
+
 	u, err := h.svc.UpsertGoogleUser(c.Context(), claims.Sub, claims.Email, claims.Name)
 	if err != nil {
 		return err
 	}
+
 	token, err := h.svc.CreateSession(c.Context(), u.ID)
 	if err != nil {
 		return err
 	}
+
 	c.Cookie(&fiber.Cookie{
-		Name: SessionCookie, Value: token, Path: "/", HTTPOnly: true, SameSite: "Lax",
-		Secure: h.secure(), MaxAge: int(SessionTTL.Seconds()),
+		Name:     SessionCookie,
+		Value:    token,
+		Path:     "/",
+		HTTPOnly: true,
+		SameSite: "Lax",
+		Secure:   h.secure(),
+		MaxAge:   int(SessionTTL.Seconds()),
 	})
 	return c.Redirect().Status(fiber.StatusFound).To(back)
 }

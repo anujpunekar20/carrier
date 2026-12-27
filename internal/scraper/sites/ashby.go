@@ -11,8 +11,11 @@ import (
 
 // ashbyEmploymentTypes maps Ashby's enum values to the wording Lever uses.
 var ashbyEmploymentTypes = map[string]string{
-	"FullTime": "Full-time", "PartTime": "Part-time", "Contract": "Contract",
-	"Intern": "Internship", "Temporary": "Temporary",
+	"FullTime":  "Full-time",
+	"PartTime":  "Part-time",
+	"Contract":  "Contract",
+	"Intern":    "Internship",
+	"Temporary": "Temporary",
 }
 
 // Ashby scrapes tech jobs from a list of companies' public Ashby job boards.
@@ -31,12 +34,17 @@ func NewAshby(client *http.Client, baseURL string, companies []Company) *Ashby {
 func DefaultAshby() *Ashby {
 	return NewAshby(&http.Client{Timeout: 30 * time.Second}, "https://api.ashbyhq.com", []Company{
 		// India (verified 2026-12-07)
-		{Slug: "sarvam", Name: "Sarvam AI"}, {Slug: "tekion", Name: "Tekion"},
+		{Slug: "sarvam", Name: "Sarvam AI"},
+		{Slug: "tekion", Name: "Tekion"},
 		{Slug: "atlan", Name: "Atlan"},
-		{Slug: "openai", Name: "OpenAI"}, {Slug: "notion", Name: "Notion"},
-		{Slug: "linear", Name: "Linear"}, {Slug: "ramp", Name: "Ramp"},
-		{Slug: "supabase", Name: "Supabase"}, {Slug: "posthog", Name: "PostHog"},
-		{Slug: "replit", Name: "Replit"}, {Slug: "sentry", Name: "Sentry"},
+		{Slug: "openai", Name: "OpenAI"},
+		{Slug: "notion", Name: "Notion"},
+		{Slug: "linear", Name: "Linear"},
+		{Slug: "ramp", Name: "Ramp"},
+		{Slug: "supabase", Name: "Supabase"},
+		{Slug: "posthog", Name: "PostHog"},
+		{Slug: "replit", Name: "Replit"},
+		{Slug: "sentry", Name: "Sentry"},
 		{Slug: "zapier", Name: "Zapier"},
 	})
 }
@@ -67,6 +75,7 @@ func (a *Ashby) fetch(ctx context.Context, c Company) ([]scraper.Job, error) {
 	if err := getJSON(ctx, a.client, fmt.Sprintf("%s/posting-api/job-board/%s?includeCompensation=true", a.baseURL, c.Slug), &board); err != nil {
 		return nil, err
 	}
+
 	jobs := make([]scraper.Job, 0, len(board.Jobs))
 	for i := range board.Jobs {
 		p := &board.Jobs[i]

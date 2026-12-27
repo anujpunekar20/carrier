@@ -30,9 +30,11 @@ func NewGoogle(clientID, secret, redirectURL string) (*oauth2.Config, ExchangeFu
 	}
 	// No network call here: keys are fetched lazily on first verify.
 	hc := &http.Client{Timeout: 10 * time.Second}
-	verifier := oidc.NewVerifier("https://accounts.google.com",
+	verifier := oidc.NewVerifier(
+		"https://accounts.google.com",
 		oidc.NewRemoteKeySet(oidc.ClientContext(context.Background(), hc), "https://www.googleapis.com/oauth2/v3/certs"),
-		&oidc.Config{ClientID: clientID})
+		&oidc.Config{ClientID: clientID},
+	)
 
 	return cfg, func(ctx context.Context, code, pkce string) (GoogleClaims, error) {
 		ctx = oidc.ClientContext(ctx, hc)
@@ -40,14 +42,17 @@ func NewGoogle(clientID, secret, redirectURL string) (*oauth2.Config, ExchangeFu
 		if err != nil {
 			return GoogleClaims{}, err
 		}
+
 		raw, _ := tok.Extra("id_token").(string)
 		if raw == "" {
 			return GoogleClaims{}, errors.New("no id_token in token response")
 		}
+
 		idTok, err := verifier.Verify(ctx, raw)
 		if err != nil {
 			return GoogleClaims{}, err
 		}
+
 		var c struct {
 			Sub           string `json:"sub"`
 			Email         string `json:"email"`
@@ -57,6 +62,12 @@ func NewGoogle(clientID, secret, redirectURL string) (*oauth2.Config, ExchangeFu
 		if err := idTok.Claims(&c); err != nil {
 			return GoogleClaims{}, err
 		}
-		return GoogleClaims{Sub: c.Sub, Email: c.Email, Name: c.Name, EmailVerified: c.EmailVerified}, nil
+
+		return GoogleClaims{
+			Sub:           c.Sub,
+			Email:         c.Email,
+			Name:          c.Name,
+			EmailVerified: c.EmailVerified,
+		}, nil
 	}
 }

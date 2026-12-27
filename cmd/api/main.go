@@ -41,11 +41,19 @@ func main() {
 
 	svc := jobs.NewService(client)
 	handler := jobs.NewHandler(svc)
+
 	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
+
 	authSvc := auth.NewService(client)
-	oauthCfg, exchange := auth.NewGoogle(cfg.GoogleClientID, cfg.GoogleClientSecret, cfg.AppURL+"/api/v1/auth/google/callback")
+	oauthCfg, exchange := auth.NewGoogle(
+		cfg.GoogleClientID,
+		cfg.GoogleClientSecret,
+		cfg.AppURL+"/api/v1/auth/google/callback",
+	)
+
 	middleware.Register(app, cfg.AppURL)
 	app.Use(auth.Session(authSvc))
+
 	api := app.Group("/api/v1")
 	jobs.RegisterRoutes(api, handler)
 	auth.RegisterRoutes(api, auth.NewHandler(authSvc, oauthCfg, exchange, cfg.AppURL))
@@ -65,6 +73,7 @@ func main() {
 		log.Fatalf("Server shutdown failed: %v", err)
 	}
 	log.Println("Server stopped gracefully")
+
 	if err := client.Close(); err != nil {
 		log.Fatalf("DB shutdown failed: %v", err)
 	}

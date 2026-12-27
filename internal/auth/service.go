@@ -27,8 +27,14 @@ func hashToken(token string) string {
 
 // UpsertGoogleUser finds or creates the user for a Google subject, refreshing email and name.
 func (s *Service) UpsertGoogleUser(ctx context.Context, sub, email, name string) (*ent.User, error) {
-	id, err := s.db.User.Create().SetGoogleSub(sub).SetEmail(email).SetName(name).
-		OnConflictColumns(user.FieldGoogleSub).UpdateEmail().UpdateName().ID(ctx)
+	id, err := s.db.User.Create().
+		SetGoogleSub(sub).
+		SetEmail(email).
+		SetName(name).
+		OnConflictColumns(user.FieldGoogleSub).
+		UpdateEmail().
+		UpdateName().
+		ID(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -41,9 +47,13 @@ func (s *Service) CreateSession(ctx context.Context, userID int) (string, error)
 	if _, err := rand.Read(b); err != nil {
 		return "", err
 	}
+
 	token := base64.RawURLEncoding.EncodeToString(b)
-	if err := s.db.Session.Create().SetTokenHash(hashToken(token)).
-		SetExpiresAt(time.Now().Add(SessionTTL)).SetUserID(userID).Exec(ctx); err != nil {
+	if err := s.db.Session.Create().
+		SetTokenHash(hashToken(token)).
+		SetExpiresAt(time.Now().Add(SessionTTL)).
+		SetUserID(userID).
+		Exec(ctx); err != nil {
 		return "", err
 	}
 	return token, nil
@@ -51,15 +61,20 @@ func (s *Service) CreateSession(ctx context.Context, userID int) (string, error)
 
 // SessionUser resolves a token to a user id; expired sessions are deleted.
 func (s *Service) SessionUser(ctx context.Context, token string) (int, bool, error) {
-	sess, err := s.db.Session.Query().Where(session.TokenHash(hashToken(token))).Only(ctx)
+	sess, err := s.db.Session.Query().
+		Where(session.TokenHash(hashToken(token))).
+		Only(ctx)
 	if ent.IsNotFound(err) {
 		return 0, false, nil
 	}
 	if err != nil {
 		return 0, false, err
 	}
+
 	if sess.ExpiresAt.Before(time.Now()) {
-		_, err = s.db.Session.Delete().Where(session.ID(sess.ID)).Exec(ctx)
+		_, err = s.db.Session.Delete().
+			Where(session.ID(sess.ID)).
+			Exec(ctx)
 		return 0, false, err
 	}
 	return sess.UserID, true, nil
@@ -67,7 +82,9 @@ func (s *Service) SessionUser(ctx context.Context, token string) (int, bool, err
 
 // DeleteSession removes the session; a missing one is not an error.
 func (s *Service) DeleteSession(ctx context.Context, token string) error {
-	_, err := s.db.Session.Delete().Where(session.TokenHash(hashToken(token))).Exec(ctx)
+	_, err := s.db.Session.Delete().
+		Where(session.TokenHash(hashToken(token))).
+		Exec(ctx)
 	return err
 }
 

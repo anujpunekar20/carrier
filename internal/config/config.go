@@ -18,6 +18,8 @@ type Config struct {
 
 	GoogleClientID     string
 	GoogleClientSecret string
+
+	VoyageAPIKey string
 }
 
 // Returns config reading from environment, optionally seeded from envFile if it exists.
@@ -37,5 +39,7 @@ func NewConfig(envFile string) (*Config, error) {
 
 		GoogleClientID:     os.Getenv("GOOGLE_CLIENT_ID"),
 		GoogleClientSecret: os.Getenv("GOOGLE_CLIENT_SECRET"),
+
+		VoyageAPIKey: os.Getenv("VOYAGE_API_KEY"),
 	}, nil
 }

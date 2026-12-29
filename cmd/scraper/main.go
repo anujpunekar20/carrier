@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/anujpunekar20/carrier/internal/jobs"
 	"github.com/anujpunekar20/carrier/internal/scraper"
 	"github.com/anujpunekar20/carrier/internal/scraper/sites"
+	"github.com/anujpunekar20/carrier/internal/voyage"
 )
 
 func main() {
@@ -53,8 +55,13 @@ func main() {
 	)
 
 	runner.RunAll(ctx)
+	cancel()
+
+	embedJobs(svc, cfg.VoyageAPIKey)
 
 	// print a count per source so you can verify the run worked
+	// The scrape context may have expired by now.
+	ctx, cancel = context.WithTimeout(context.Background(), 30*time.Second)
 	total, err := client.Job.Query().Count(ctx)
 	cancel()
 	_ = client.Close()
@@ -63,4 +70,20 @@ func main() {
 		return
 	}
 	log.Printf("total jobs in DB: %d", total)
+}
+
+// embedJobs only logs: a failed embedding never fails the scrape.
+func embedJobs(svc *jobs.Service, apiKey string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	defer cancel()
+
+	n, err := svc.EmbedPending(ctx, voyage.New(apiKey).Embed)
+	switch {
+	case errors.Is(err, voyage.ErrNotConfigured):
+		log.Print("embedding skipped: VOYAGE_API_KEY not set")
+	case err != nil:
+		log.Printf("embedding failed after %d jobs: %v", n, err)
+	default:
+		log.Printf("embedded %d jobs", n)
+	}
 }

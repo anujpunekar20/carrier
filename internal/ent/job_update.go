@@ -13,6 +13,7 @@ import (
 	"entgo.io/ent/schema/field"
 	"github.com/anujpunekar20/carrier/internal/ent/application"
 	"github.com/anujpunekar20/carrier/internal/ent/job"
+	"github.com/anujpunekar20/carrier/internal/ent/jobembedding"
 	"github.com/anujpunekar20/carrier/internal/ent/predicate"
 )
 
@@ -268,6 +269,25 @@ func (_u *JobUpdate) AddApplications(v ...*Application) *JobUpdate {
 	return _u.AddApplicationIDs(ids...)
 }
 
+// SetEmbeddingID sets the "embedding" edge to the JobEmbedding entity by ID.
+func (_u *JobUpdate) SetEmbeddingID(id int) *JobUpdate {
+	_u.mutation.SetEmbeddingID(id)
+	return _u
+}
+
+// SetNillableEmbeddingID sets the "embedding" edge to the JobEmbedding entity by ID if the given value is not nil.
+func (_u *JobUpdate) SetNillableEmbeddingID(id *int) *JobUpdate {
+	if id != nil {
+		_u = _u.SetEmbeddingID(*id)
+	}
+	return _u
+}
+
+// SetEmbedding sets the "embedding" edge to the JobEmbedding entity.
+func (_u *JobUpdate) SetEmbedding(v *JobEmbedding) *JobUpdate {
+	return _u.SetEmbeddingID(v.ID)
+}
+
 // Mutation returns the JobMutation object of the builder.
 func (_u *JobUpdate) Mutation() *JobMutation {
 	return _u.mutation
@@ -292,6 +312,12 @@ func (_u *JobUpdate) RemoveApplications(v ...*Application) *JobUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveApplicationIDs(ids...)
+}
+
+// ClearEmbedding clears the "embedding" edge to the JobEmbedding entity.
+func (_u *JobUpdate) ClearEmbedding() *JobUpdate {
+	_u.mutation.ClearEmbedding()
+	return _u
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -428,6 +454,35 @@ func (_u *JobUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(application.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.EmbeddingCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   job.EmbeddingTable,
+			Columns: []string{job.EmbeddingColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(jobembedding.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.EmbeddingIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   job.EmbeddingTable,
+			Columns: []string{job.EmbeddingColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(jobembedding.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {
@@ -694,6 +749,25 @@ func (_u *JobUpdateOne) AddApplications(v ...*Application) *JobUpdateOne {
 	return _u.AddApplicationIDs(ids...)
 }
 
+// SetEmbeddingID sets the "embedding" edge to the JobEmbedding entity by ID.
+func (_u *JobUpdateOne) SetEmbeddingID(id int) *JobUpdateOne {
+	_u.mutation.SetEmbeddingID(id)
+	return _u
+}
+
+// SetNillableEmbeddingID sets the "embedding" edge to the JobEmbedding entity by ID if the given value is not nil.
+func (_u *JobUpdateOne) SetNillableEmbeddingID(id *int) *JobUpdateOne {
+	if id != nil {
+		_u = _u.SetEmbeddingID(*id)
+	}
+	return _u
+}
+
+// SetEmbedding sets the "embedding" edge to the JobEmbedding entity.
+func (_u *JobUpdateOne) SetEmbedding(v *JobEmbedding) *JobUpdateOne {
+	return _u.SetEmbeddingID(v.ID)
+}
+
 // Mutation returns the JobMutation object of the builder.
 func (_u *JobUpdateOne) Mutation() *JobMutation {
 	return _u.mutation
@@ -718,6 +792,12 @@ func (_u *JobUpdateOne) RemoveApplications(v ...*Application) *JobUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveApplicationIDs(ids...)
+}
+
+// ClearEmbedding clears the "embedding" edge to the JobEmbedding entity.
+func (_u *JobUpdateOne) ClearEmbedding() *JobUpdateOne {
+	_u.mutation.ClearEmbedding()
+	return _u
 }
 
 // Where appends a list predicates to the JobUpdate builder.
@@ -884,6 +964,35 @@ func (_u *JobUpdateOne) sqlSave(ctx context.Context) (_node *Job, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(application.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.EmbeddingCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   job.EmbeddingTable,
+			Columns: []string{job.EmbeddingColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(jobembedding.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.EmbeddingIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   job.EmbeddingTable,
+			Columns: []string{job.EmbeddingColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(jobembedding.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

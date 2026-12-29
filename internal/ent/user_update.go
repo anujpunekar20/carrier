@@ -12,6 +12,7 @@ import (
 	"entgo.io/ent/schema/field"
 	"github.com/anujpunekar20/carrier/internal/ent/application"
 	"github.com/anujpunekar20/carrier/internal/ent/predicate"
+	"github.com/anujpunekar20/carrier/internal/ent/resume"
 	"github.com/anujpunekar20/carrier/internal/ent/session"
 	"github.com/anujpunekar20/carrier/internal/ent/user"
 )
@@ -113,6 +114,25 @@ func (_u *UserUpdate) AddSessions(v ...*Session) *UserUpdate {
 	return _u.AddSessionIDs(ids...)
 }
 
+// SetResumeID sets the "resume" edge to the Resume entity by ID.
+func (_u *UserUpdate) SetResumeID(id int) *UserUpdate {
+	_u.mutation.SetResumeID(id)
+	return _u
+}
+
+// SetNillableResumeID sets the "resume" edge to the Resume entity by ID if the given value is not nil.
+func (_u *UserUpdate) SetNillableResumeID(id *int) *UserUpdate {
+	if id != nil {
+		_u = _u.SetResumeID(*id)
+	}
+	return _u
+}
+
+// SetResume sets the "resume" edge to the Resume entity.
+func (_u *UserUpdate) SetResume(v *Resume) *UserUpdate {
+	return _u.SetResumeID(v.ID)
+}
+
 // Mutation returns the UserMutation object of the builder.
 func (_u *UserUpdate) Mutation() *UserMutation {
 	return _u.mutation
@@ -158,6 +178,12 @@ func (_u *UserUpdate) RemoveSessions(v ...*Session) *UserUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveSessionIDs(ids...)
+}
+
+// ClearResume clears the "resume" edge to the Resume entity.
+func (_u *UserUpdate) ClearResume() *UserUpdate {
+	_u.mutation.ClearResume()
+	return _u
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -301,6 +327,35 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	if _u.mutation.ResumeCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   user.ResumeTable,
+			Columns: []string{user.ResumeColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(resume.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ResumeIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   user.ResumeTable,
+			Columns: []string{user.ResumeColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(resume.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{user.Label}
@@ -405,6 +460,25 @@ func (_u *UserUpdateOne) AddSessions(v ...*Session) *UserUpdateOne {
 	return _u.AddSessionIDs(ids...)
 }
 
+// SetResumeID sets the "resume" edge to the Resume entity by ID.
+func (_u *UserUpdateOne) SetResumeID(id int) *UserUpdateOne {
+	_u.mutation.SetResumeID(id)
+	return _u
+}
+
+// SetNillableResumeID sets the "resume" edge to the Resume entity by ID if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableResumeID(id *int) *UserUpdateOne {
+	if id != nil {
+		_u = _u.SetResumeID(*id)
+	}
+	return _u
+}
+
+// SetResume sets the "resume" edge to the Resume entity.
+func (_u *UserUpdateOne) SetResume(v *Resume) *UserUpdateOne {
+	return _u.SetResumeID(v.ID)
+}
+
 // Mutation returns the UserMutation object of the builder.
 func (_u *UserUpdateOne) Mutation() *UserMutation {
 	return _u.mutation
@@ -450,6 +524,12 @@ func (_u *UserUpdateOne) RemoveSessions(v ...*Session) *UserUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveSessionIDs(ids...)
+}
+
+// ClearResume clears the "resume" edge to the Resume entity.
+func (_u *UserUpdateOne) ClearResume() *UserUpdateOne {
+	_u.mutation.ClearResume()
+	return _u
 }
 
 // Where appends a list predicates to the UserUpdate builder.
@@ -616,6 +696,35 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(session.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ResumeCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   user.ResumeTable,
+			Columns: []string{user.ResumeColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(resume.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ResumeIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   user.ResumeTable,
+			Columns: []string{user.ResumeColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(resume.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

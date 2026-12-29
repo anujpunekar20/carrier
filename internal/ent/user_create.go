@@ -12,6 +12,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/anujpunekar20/carrier/internal/ent/application"
+	"github.com/anujpunekar20/carrier/internal/ent/resume"
 	"github.com/anujpunekar20/carrier/internal/ent/session"
 	"github.com/anujpunekar20/carrier/internal/ent/user"
 )
@@ -100,6 +101,25 @@ func (_c *UserCreate) AddSessions(v ...*Session) *UserCreate {
 		ids[i] = v[i].ID
 	}
 	return _c.AddSessionIDs(ids...)
+}
+
+// SetResumeID sets the "resume" edge to the Resume entity by ID.
+func (_c *UserCreate) SetResumeID(id int) *UserCreate {
+	_c.mutation.SetResumeID(id)
+	return _c
+}
+
+// SetNillableResumeID sets the "resume" edge to the Resume entity by ID if the given value is not nil.
+func (_c *UserCreate) SetNillableResumeID(id *int) *UserCreate {
+	if id != nil {
+		_c = _c.SetResumeID(*id)
+	}
+	return _c
+}
+
+// SetResume sets the "resume" edge to the Resume entity.
+func (_c *UserCreate) SetResume(v *Resume) *UserCreate {
+	return _c.SetResumeID(v.ID)
 }
 
 // Mutation returns the UserMutation object of the builder.
@@ -219,6 +239,22 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(session.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ResumeIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   user.ResumeTable,
+			Columns: []string{user.ResumeColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(resume.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

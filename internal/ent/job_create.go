@@ -13,6 +13,7 @@ import (
 	"entgo.io/ent/schema/field"
 	"github.com/anujpunekar20/carrier/internal/ent/application"
 	"github.com/anujpunekar20/carrier/internal/ent/job"
+	"github.com/anujpunekar20/carrier/internal/ent/jobembedding"
 )
 
 // JobCreate is the builder for creating a Job entity.
@@ -180,6 +181,25 @@ func (_c *JobCreate) AddApplications(v ...*Application) *JobCreate {
 	return _c.AddApplicationIDs(ids...)
 }
 
+// SetEmbeddingID sets the "embedding" edge to the JobEmbedding entity by ID.
+func (_c *JobCreate) SetEmbeddingID(id int) *JobCreate {
+	_c.mutation.SetEmbeddingID(id)
+	return _c
+}
+
+// SetNillableEmbeddingID sets the "embedding" edge to the JobEmbedding entity by ID if the given value is not nil.
+func (_c *JobCreate) SetNillableEmbeddingID(id *int) *JobCreate {
+	if id != nil {
+		_c = _c.SetEmbeddingID(*id)
+	}
+	return _c
+}
+
+// SetEmbedding sets the "embedding" edge to the JobEmbedding entity.
+func (_c *JobCreate) SetEmbedding(v *JobEmbedding) *JobCreate {
+	return _c.SetEmbeddingID(v.ID)
+}
+
 // Mutation returns the JobMutation object of the builder.
 func (_c *JobCreate) Mutation() *JobMutation {
 	return _c.mutation
@@ -329,6 +349,22 @@ func (_c *JobCreate) createSpec() (*Job, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(application.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.EmbeddingIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   job.EmbeddingTable,
+			Columns: []string{job.EmbeddingColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(jobembedding.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

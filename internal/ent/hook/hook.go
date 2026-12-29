@@ -33,6 +33,30 @@ func (f JobFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) 
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.JobMutation", m)
 }
 
+// The JobEmbeddingFunc type is an adapter to allow the use of ordinary
+// function as JobEmbedding mutator.
+type JobEmbeddingFunc func(context.Context, *ent.JobEmbeddingMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f JobEmbeddingFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.JobEmbeddingMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.JobEmbeddingMutation", m)
+}
+
+// The ResumeFunc type is an adapter to allow the use of ordinary
+// function as Resume mutator.
+type ResumeFunc func(context.Context, *ent.ResumeMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ResumeFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ResumeMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ResumeMutation", m)
+}
+
 // The SessionFunc type is an adapter to allow the use of ordinary
 // function as Session mutator.
 type SessionFunc func(context.Context, *ent.SessionMutation) (ent.Value, error)

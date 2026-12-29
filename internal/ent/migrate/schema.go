@@ -68,6 +68,49 @@ var (
 		Columns:    JobsColumns,
 		PrimaryKey: []*schema.Column{JobsColumns[0]},
 	}
+	// JobEmbeddingsColumns holds the columns for the "job_embeddings" table.
+	JobEmbeddingsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "content_hash", Type: field.TypeString},
+		{Name: "embedding", Type: field.TypeOther, SchemaType: map[string]string{"postgres": "vector(1024)", "sqlite3": "text"}},
+		{Name: "job_id", Type: field.TypeInt, Unique: true},
+	}
+	// JobEmbeddingsTable holds the schema information for the "job_embeddings" table.
+	JobEmbeddingsTable = &schema.Table{
+		Name:       "job_embeddings",
+		Columns:    JobEmbeddingsColumns,
+		PrimaryKey: []*schema.Column{JobEmbeddingsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "job_embeddings_jobs_embedding",
+				Columns:    []*schema.Column{JobEmbeddingsColumns[3]},
+				RefColumns: []*schema.Column{JobsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+	}
+	// ResumesColumns holds the columns for the "resumes" table.
+	ResumesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "text", Type: field.TypeString, Size: 2147483647},
+		{Name: "embedding", Type: field.TypeOther, SchemaType: map[string]string{"postgres": "vector(1024)", "sqlite3": "text"}},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "user_id", Type: field.TypeInt, Unique: true},
+	}
+	// ResumesTable holds the schema information for the "resumes" table.
+	ResumesTable = &schema.Table{
+		Name:       "resumes",
+		Columns:    ResumesColumns,
+		PrimaryKey: []*schema.Column{ResumesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "resumes_users_resume",
+				Columns:    []*schema.Column{ResumesColumns[4]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+	}
 	// SessionsColumns holds the columns for the "sessions" table.
 	SessionsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -108,6 +151,8 @@ var (
 	Tables = []*schema.Table{
 		ApplicationsTable,
 		JobsTable,
+		JobEmbeddingsTable,
+		ResumesTable,
 		SessionsTable,
 		UsersTable,
 	}
@@ -116,5 +161,7 @@ var (
 func init() {
 	ApplicationsTable.ForeignKeys[0].RefTable = JobsTable
 	ApplicationsTable.ForeignKeys[1].RefTable = UsersTable
+	JobEmbeddingsTable.ForeignKeys[0].RefTable = JobsTable
+	ResumesTable.ForeignKeys[0].RefTable = UsersTable
 	SessionsTable.ForeignKeys[0].RefTable = UsersTable
 }

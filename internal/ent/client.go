@@ -17,6 +17,8 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/anujpunekar20/carrier/internal/ent/application"
 	"github.com/anujpunekar20/carrier/internal/ent/job"
+	"github.com/anujpunekar20/carrier/internal/ent/jobembedding"
+	"github.com/anujpunekar20/carrier/internal/ent/resume"
 	"github.com/anujpunekar20/carrier/internal/ent/session"
 	"github.com/anujpunekar20/carrier/internal/ent/user"
 )
@@ -30,6 +32,10 @@ type Client struct {
 	Application *ApplicationClient
 	// Job is the client for interacting with the Job builders.
 	Job *JobClient
+	// JobEmbedding is the client for interacting with the JobEmbedding builders.
+	JobEmbedding *JobEmbeddingClient
+	// Resume is the client for interacting with the Resume builders.
+	Resume *ResumeClient
 	// Session is the client for interacting with the Session builders.
 	Session *SessionClient
 	// User is the client for interacting with the User builders.
@@ -47,6 +53,8 @@ func (c *Client) init() {
 	c.Schema = migrate.NewSchema(c.driver)
 	c.Application = NewApplicationClient(c.config)
 	c.Job = NewJobClient(c.config)
+	c.JobEmbedding = NewJobEmbeddingClient(c.config)
+	c.Resume = NewResumeClient(c.config)
 	c.Session = NewSessionClient(c.config)
 	c.User = NewUserClient(c.config)
 }
@@ -139,12 +147,14 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 	cfg := c.config
 	cfg.driver = tx
 	return &Tx{
-		ctx:         ctx,
-		config:      cfg,
-		Application: NewApplicationClient(cfg),
-		Job:         NewJobClient(cfg),
-		Session:     NewSessionClient(cfg),
-		User:        NewUserClient(cfg),
+		ctx:          ctx,
+		config:       cfg,
+		Application:  NewApplicationClient(cfg),
+		Job:          NewJobClient(cfg),
+		JobEmbedding: NewJobEmbeddingClient(cfg),
+		Resume:       NewResumeClient(cfg),
+		Session:      NewSessionClient(cfg),
+		User:         NewUserClient(cfg),
 	}, nil
 }
 
@@ -162,12 +172,14 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 	cfg := c.config
 	cfg.driver = &txDriver{tx: tx, drv: c.driver}
 	return &Tx{
-		ctx:         ctx,
-		config:      cfg,
-		Application: NewApplicationClient(cfg),
-		Job:         NewJobClient(cfg),
-		Session:     NewSessionClient(cfg),
-		User:        NewUserClient(cfg),
+		ctx:          ctx,
+		config:       cfg,
+		Application:  NewApplicationClient(cfg),
+		Job:          NewJobClient(cfg),
+		JobEmbedding: NewJobEmbeddingClient(cfg),
+		Resume:       NewResumeClient(cfg),
+		Session:      NewSessionClient(cfg),
+		User:         NewUserClient(cfg),
 	}, nil
 }
 
@@ -196,19 +208,21 @@ func (c *Client) Close() error {
 // Use adds the mutation hooks to all the entity clients.
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
-	c.Application.Use(hooks...)
-	c.Job.Use(hooks...)
-	c.Session.Use(hooks...)
-	c.User.Use(hooks...)
+	for _, n := range []interface{ Use(...Hook) }{
+		c.Application, c.Job, c.JobEmbedding, c.Resume, c.Session, c.User,
+	} {
+		n.Use(hooks...)
+	}
 }
 
 // Intercept adds the query interceptors to all the entity clients.
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
-	c.Application.Intercept(interceptors...)
-	c.Job.Intercept(interceptors...)
-	c.Session.Intercept(interceptors...)
-	c.User.Intercept(interceptors...)
+	for _, n := range []interface{ Intercept(...Interceptor) }{
+		c.Application, c.Job, c.JobEmbedding, c.Resume, c.Session, c.User,
+	} {
+		n.Intercept(interceptors...)
+	}
 }
 
 // Mutate implements the ent.Mutator interface.
@@ -218,6 +232,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Application.mutate(ctx, m)
 	case *JobMutation:
 		return c.Job.mutate(ctx, m)
+	case *JobEmbeddingMutation:
+		return c.JobEmbedding.mutate(ctx, m)
+	case *ResumeMutation:
+		return c.Resume.mutate(ctx, m)
 	case *SessionMutation:
 		return c.Session.mutate(ctx, m)
 	case *UserMutation:
@@ -516,6 +534,22 @@ func (c *JobClient) QueryApplications(_m *Job) *ApplicationQuery {
 	return query
 }
 
+// QueryEmbedding queries the embedding edge of a Job.
+func (c *JobClient) QueryEmbedding(_m *Job) *JobEmbeddingQuery {
+	query := (&JobEmbeddingClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(job.Table, job.FieldID, id),
+			sqlgraph.To(jobembedding.Table, jobembedding.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, job.EmbeddingTable, job.EmbeddingColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *JobClient) Hooks() []Hook {
 	return c.hooks.Job
@@ -538,6 +572,304 @@ func (c *JobClient) mutate(ctx context.Context, m *JobMutation) (Value, error) {
 		return (&JobDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Job mutation op: %q", m.Op())
+	}
+}
+
+// JobEmbeddingClient is a client for the JobEmbedding schema.
+type JobEmbeddingClient struct {
+	config
+}
+
+// NewJobEmbeddingClient returns a client for the JobEmbedding from the given config.
+func NewJobEmbeddingClient(c config) *JobEmbeddingClient {
+	return &JobEmbeddingClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `jobembedding.Hooks(f(g(h())))`.
+func (c *JobEmbeddingClient) Use(hooks ...Hook) {
+	c.hooks.JobEmbedding = append(c.hooks.JobEmbedding, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `jobembedding.Intercept(f(g(h())))`.
+func (c *JobEmbeddingClient) Intercept(interceptors ...Interceptor) {
+	c.inters.JobEmbedding = append(c.inters.JobEmbedding, interceptors...)
+}
+
+// Create returns a builder for creating a JobEmbedding entity.
+func (c *JobEmbeddingClient) Create() *JobEmbeddingCreate {
+	mutation := newJobEmbeddingMutation(c.config, OpCreate)
+	return &JobEmbeddingCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of JobEmbedding entities.
+func (c *JobEmbeddingClient) CreateBulk(builders ...*JobEmbeddingCreate) *JobEmbeddingCreateBulk {
+	return &JobEmbeddingCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *JobEmbeddingClient) MapCreateBulk(slice any, setFunc func(*JobEmbeddingCreate, int)) *JobEmbeddingCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &JobEmbeddingCreateBulk{err: fmt.Errorf("calling to JobEmbeddingClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*JobEmbeddingCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &JobEmbeddingCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for JobEmbedding.
+func (c *JobEmbeddingClient) Update() *JobEmbeddingUpdate {
+	mutation := newJobEmbeddingMutation(c.config, OpUpdate)
+	return &JobEmbeddingUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *JobEmbeddingClient) UpdateOne(_m *JobEmbedding) *JobEmbeddingUpdateOne {
+	mutation := newJobEmbeddingMutation(c.config, OpUpdateOne, withJobEmbedding(_m))
+	return &JobEmbeddingUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *JobEmbeddingClient) UpdateOneID(id int) *JobEmbeddingUpdateOne {
+	mutation := newJobEmbeddingMutation(c.config, OpUpdateOne, withJobEmbeddingID(id))
+	return &JobEmbeddingUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for JobEmbedding.
+func (c *JobEmbeddingClient) Delete() *JobEmbeddingDelete {
+	mutation := newJobEmbeddingMutation(c.config, OpDelete)
+	return &JobEmbeddingDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *JobEmbeddingClient) DeleteOne(_m *JobEmbedding) *JobEmbeddingDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *JobEmbeddingClient) DeleteOneID(id int) *JobEmbeddingDeleteOne {
+	builder := c.Delete().Where(jobembedding.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &JobEmbeddingDeleteOne{builder}
+}
+
+// Query returns a query builder for JobEmbedding.
+func (c *JobEmbeddingClient) Query() *JobEmbeddingQuery {
+	return &JobEmbeddingQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeJobEmbedding},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a JobEmbedding entity by its id.
+func (c *JobEmbeddingClient) Get(ctx context.Context, id int) (*JobEmbedding, error) {
+	return c.Query().Where(jobembedding.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *JobEmbeddingClient) GetX(ctx context.Context, id int) *JobEmbedding {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryJob queries the job edge of a JobEmbedding.
+func (c *JobEmbeddingClient) QueryJob(_m *JobEmbedding) *JobQuery {
+	query := (&JobClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(jobembedding.Table, jobembedding.FieldID, id),
+			sqlgraph.To(job.Table, job.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, true, jobembedding.JobTable, jobembedding.JobColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *JobEmbeddingClient) Hooks() []Hook {
+	return c.hooks.JobEmbedding
+}
+
+// Interceptors returns the client interceptors.
+func (c *JobEmbeddingClient) Interceptors() []Interceptor {
+	return c.inters.JobEmbedding
+}
+
+func (c *JobEmbeddingClient) mutate(ctx context.Context, m *JobEmbeddingMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&JobEmbeddingCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&JobEmbeddingUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&JobEmbeddingUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&JobEmbeddingDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown JobEmbedding mutation op: %q", m.Op())
+	}
+}
+
+// ResumeClient is a client for the Resume schema.
+type ResumeClient struct {
+	config
+}
+
+// NewResumeClient returns a client for the Resume from the given config.
+func NewResumeClient(c config) *ResumeClient {
+	return &ResumeClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `resume.Hooks(f(g(h())))`.
+func (c *ResumeClient) Use(hooks ...Hook) {
+	c.hooks.Resume = append(c.hooks.Resume, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `resume.Intercept(f(g(h())))`.
+func (c *ResumeClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Resume = append(c.inters.Resume, interceptors...)
+}
+
+// Create returns a builder for creating a Resume entity.
+func (c *ResumeClient) Create() *ResumeCreate {
+	mutation := newResumeMutation(c.config, OpCreate)
+	return &ResumeCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Resume entities.
+func (c *ResumeClient) CreateBulk(builders ...*ResumeCreate) *ResumeCreateBulk {
+	return &ResumeCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ResumeClient) MapCreateBulk(slice any, setFunc func(*ResumeCreate, int)) *ResumeCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ResumeCreateBulk{err: fmt.Errorf("calling to ResumeClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ResumeCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ResumeCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Resume.
+func (c *ResumeClient) Update() *ResumeUpdate {
+	mutation := newResumeMutation(c.config, OpUpdate)
+	return &ResumeUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ResumeClient) UpdateOne(_m *Resume) *ResumeUpdateOne {
+	mutation := newResumeMutation(c.config, OpUpdateOne, withResume(_m))
+	return &ResumeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ResumeClient) UpdateOneID(id int) *ResumeUpdateOne {
+	mutation := newResumeMutation(c.config, OpUpdateOne, withResumeID(id))
+	return &ResumeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Resume.
+func (c *ResumeClient) Delete() *ResumeDelete {
+	mutation := newResumeMutation(c.config, OpDelete)
+	return &ResumeDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ResumeClient) DeleteOne(_m *Resume) *ResumeDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ResumeClient) DeleteOneID(id int) *ResumeDeleteOne {
+	builder := c.Delete().Where(resume.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ResumeDeleteOne{builder}
+}
+
+// Query returns a query builder for Resume.
+func (c *ResumeClient) Query() *ResumeQuery {
+	return &ResumeQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeResume},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Resume entity by its id.
+func (c *ResumeClient) Get(ctx context.Context, id int) (*Resume, error) {
+	return c.Query().Where(resume.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ResumeClient) GetX(ctx context.Context, id int) *Resume {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryUser queries the user edge of a Resume.
+func (c *ResumeClient) QueryUser(_m *Resume) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(resume.Table, resume.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, true, resume.UserTable, resume.UserColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *ResumeClient) Hooks() []Hook {
+	return c.hooks.Resume
+}
+
+// Interceptors returns the client interceptors.
+func (c *ResumeClient) Interceptors() []Interceptor {
+	return c.inters.Resume
+}
+
+func (c *ResumeClient) mutate(ctx context.Context, m *ResumeMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ResumeCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ResumeUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ResumeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ResumeDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Resume mutation op: %q", m.Op())
 	}
 }
 
@@ -830,6 +1162,22 @@ func (c *UserClient) QuerySessions(_m *User) *SessionQuery {
 	return query
 }
 
+// QueryResume queries the resume edge of a User.
+func (c *UserClient) QueryResume(_m *User) *ResumeQuery {
+	query := (&ResumeClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(resume.Table, resume.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, user.ResumeTable, user.ResumeColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *UserClient) Hooks() []Hook {
 	return c.hooks.User
@@ -858,9 +1206,9 @@ func (c *UserClient) mutate(ctx context.Context, m *UserMutation) (Value, error)
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		Application, Job, Session, User []ent.Hook
+		Application, Job, JobEmbedding, Resume, Session, User []ent.Hook
 	}
 	inters struct {
-		Application, Job, Session, User []ent.Interceptor
+		Application, Job, JobEmbedding, Resume, Session, User []ent.Interceptor
 	}
 )

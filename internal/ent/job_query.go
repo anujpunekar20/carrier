@@ -14,6 +14,7 @@ import (
 	"entgo.io/ent/schema/field"
 	"github.com/anujpunekar20/carrier/internal/ent/application"
 	"github.com/anujpunekar20/carrier/internal/ent/job"
+	"github.com/anujpunekar20/carrier/internal/ent/jobembedding"
 	"github.com/anujpunekar20/carrier/internal/ent/predicate"
 )
 
@@ -25,6 +26,7 @@ type JobQuery struct {
 	inters           []Interceptor
 	predicates       []predicate.Job
 	withApplications *ApplicationQuery
+	withEmbedding    *JobEmbeddingQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -76,6 +78,28 @@ func (_q *JobQuery) QueryApplications() *ApplicationQuery {
 			sqlgraph.From(job.Table, job.FieldID, selector),
 			sqlgraph.To(application.Table, application.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, job.ApplicationsTable, job.ApplicationsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryEmbedding chains the current query on the "embedding" edge.
+func (_q *JobQuery) QueryEmbedding() *JobEmbeddingQuery {
+	query := (&JobEmbeddingClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(job.Table, job.FieldID, selector),
+			sqlgraph.To(jobembedding.Table, jobembedding.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, job.EmbeddingTable, job.EmbeddingColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -276,6 +300,7 @@ func (_q *JobQuery) Clone() *JobQuery {
 		inters:           append([]Interceptor{}, _q.inters...),
 		predicates:       append([]predicate.Job{}, _q.predicates...),
 		withApplications: _q.withApplications.Clone(),
+		withEmbedding:    _q.withEmbedding.Clone(),
 		// clone intermediate query.
 		sql:  _q.sql.Clone(),
 		path: _q.path,
@@ -290,6 +315,17 @@ func (_q *JobQuery) WithApplications(opts ...func(*ApplicationQuery)) *JobQuery 
 		opt(query)
 	}
 	_q.withApplications = query
+	return _q
+}
+
+// WithEmbedding tells the query-builder to eager-load the nodes that are connected to
+// the "embedding" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *JobQuery) WithEmbedding(opts ...func(*JobEmbeddingQuery)) *JobQuery {
+	query := (&JobEmbeddingClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withEmbedding = query
 	return _q
 }
 
@@ -371,8 +407,9 @@ func (_q *JobQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Job, err
 	var (
 		nodes       = []*Job{}
 		_spec       = _q.querySpec()
-		loadedTypes = [1]bool{
+		loadedTypes = [2]bool{
 			_q.withApplications != nil,
+			_q.withEmbedding != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -400,6 +437,12 @@ func (_q *JobQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Job, err
 			return nil, err
 		}
 	}
+	if query := _q.withEmbedding; query != nil {
+		if err := _q.loadEmbedding(ctx, query, nodes, nil,
+			func(n *Job, e *JobEmbedding) { n.Edges.Embedding = e }); err != nil {
+			return nil, err
+		}
+	}
 	return nodes, nil
 }
 
@@ -418,6 +461,33 @@ func (_q *JobQuery) loadApplications(ctx context.Context, query *ApplicationQuer
 	}
 	query.Where(predicate.Application(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(job.ApplicationsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.JobID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "job_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *JobQuery) loadEmbedding(ctx context.Context, query *JobEmbeddingQuery, nodes []*Job, init func(*Job), assign func(*Job, *JobEmbedding)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*Job)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(jobembedding.FieldJobID)
+	}
+	query.Where(predicate.JobEmbedding(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(job.EmbeddingColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

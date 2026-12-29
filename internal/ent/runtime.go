@@ -7,6 +7,7 @@ import (
 
 	"github.com/anujpunekar20/carrier/internal/ent/application"
 	"github.com/anujpunekar20/carrier/internal/ent/job"
+	"github.com/anujpunekar20/carrier/internal/ent/resume"
 	"github.com/anujpunekar20/carrier/internal/ent/schema"
 	"github.com/anujpunekar20/carrier/internal/ent/session"
 	"github.com/anujpunekar20/carrier/internal/ent/user"
@@ -38,6 +39,14 @@ func init() {
 	jobDescSenior := jobFields[12].Descriptor()
 	// job.DefaultSenior holds the default value on creation for the senior field.
 	job.DefaultSenior = jobDescSenior.Default.(bool)
+	resumeFields := schema.Resume{}.Fields()
+	_ = resumeFields
+	// resumeDescUpdatedAt is the schema descriptor for updated_at field.
+	resumeDescUpdatedAt := resumeFields[3].Descriptor()
+	// resume.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	resume.DefaultUpdatedAt = resumeDescUpdatedAt.Default.(func() time.Time)
+	// resume.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	resume.UpdateDefaultUpdatedAt = resumeDescUpdatedAt.UpdateDefault.(func() time.Time)
 	sessionFields := schema.Session{}.Fields()
 	_ = sessionFields
 	// sessionDescCreatedAt is the schema descriptor for created_at field.

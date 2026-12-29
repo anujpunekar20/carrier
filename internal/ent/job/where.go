@@ -953,6 +953,29 @@ func HasApplicationsWith(preds ...predicate.Application) predicate.Job {
 	})
 }
 
+// HasEmbedding applies the HasEdge predicate on the "embedding" edge.
+func HasEmbedding() predicate.Job {
+	return predicate.Job(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, EmbeddingTable, EmbeddingColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasEmbeddingWith applies the HasEdge predicate on the "embedding" edge with a given conditions (other predicates).
+func HasEmbeddingWith(preds ...predicate.JobEmbedding) predicate.Job {
+	return predicate.Job(func(s *sql.Selector) {
+		step := newEmbeddingStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
 // And groups predicates with the AND operator between them.
 func And(predicates ...predicate.Job) predicate.Job {
 	return predicate.Job(sql.AndPredicates(predicates...))

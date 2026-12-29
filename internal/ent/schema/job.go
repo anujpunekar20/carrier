@@ -35,5 +35,8 @@ func (Job) Edges() []ent.Edge {
 	return []ent.Edge{
 		edge.To("applications", Application.Type).
 			Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("embedding", JobEmbedding.Type).
+			Unique().
+			Annotations(entsql.OnDelete(entsql.Cascade)),
 	}
 }

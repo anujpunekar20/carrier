@@ -40,6 +40,8 @@ const (
 	FieldSenior = "senior"
 	// EdgeApplications holds the string denoting the applications edge name in mutations.
 	EdgeApplications = "applications"
+	// EdgeEmbedding holds the string denoting the embedding edge name in mutations.
+	EdgeEmbedding = "embedding"
 	// Table holds the table name of the job in the database.
 	Table = "jobs"
 	// ApplicationsTable is the table that holds the applications relation/edge.
@@ -49,6 +51,13 @@ const (
 	ApplicationsInverseTable = "applications"
 	// ApplicationsColumn is the table column denoting the applications relation/edge.
 	ApplicationsColumn = "job_id"
+	// EmbeddingTable is the table that holds the embedding relation/edge.
+	EmbeddingTable = "job_embeddings"
+	// EmbeddingInverseTable is the table name for the JobEmbedding entity.
+	// It exists in this package in order to avoid circular dependency with the "jobembedding" package.
+	EmbeddingInverseTable = "job_embeddings"
+	// EmbeddingColumn is the table column denoting the embedding relation/edge.
+	EmbeddingColumn = "job_id"
 )
 
 // Columns holds all SQL columns for job fields.
@@ -170,10 +179,24 @@ func ByApplications(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newApplicationsStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByEmbeddingField orders the results by embedding field.
+func ByEmbeddingField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newEmbeddingStep(), sql.OrderByField(field, opts...))
+	}
+}
 func newApplicationsStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(ApplicationsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, ApplicationsTable, ApplicationsColumn),
+	)
+}
+func newEmbeddingStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(EmbeddingInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2O, false, EmbeddingTable, EmbeddingColumn),
 	)
 }

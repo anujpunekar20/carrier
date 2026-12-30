@@ -10,6 +10,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"github.com/anujpunekar20/carrier/internal/ent/job"
+	"github.com/anujpunekar20/carrier/internal/ent/jobembedding"
 )
 
 // Job is the model entity for the Job schema.
@@ -53,9 +54,11 @@ type Job struct {
 type JobEdges struct {
 	// Applications holds the value of the applications edge.
 	Applications []*Application `json:"applications,omitempty"`
+	// Embedding holds the value of the embedding edge.
+	Embedding *JobEmbedding `json:"embedding,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [1]bool
+	loadedTypes [2]bool
 }
 
 // ApplicationsOrErr returns the Applications value or an error if the edge
@@ -65,6 +68,17 @@ func (e JobEdges) ApplicationsOrErr() ([]*Application, error) {
 		return e.Applications, nil
 	}
 	return nil, &NotLoadedError{edge: "applications"}
+}
+
+// EmbeddingOrErr returns the Embedding value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e JobEdges) EmbeddingOrErr() (*JobEmbedding, error) {
+	if e.Embedding != nil {
+		return e.Embedding, nil
+	} else if e.loadedTypes[1] {
+		return nil, &NotFoundError{label: jobembedding.Label}
+	}
+	return nil, &NotLoadedError{edge: "embedding"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -196,6 +210,11 @@ func (_m *Job) Value(name string) (ent.Value, error) {
 // QueryApplications queries the "applications" edge of the Job entity.
 func (_m *Job) QueryApplications() *ApplicationQuery {
 	return NewJobClient(_m.config).QueryApplications(_m)
+}
+
+// QueryEmbedding queries the "embedding" edge of the Job entity.
+func (_m *Job) QueryEmbedding() *JobEmbeddingQuery {
+	return NewJobClient(_m.config).QueryEmbedding(_m)
 }
 
 // Update returns a builder for updating this Job.

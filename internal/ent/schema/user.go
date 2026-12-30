@@ -27,5 +27,8 @@ func (User) Edges() []ent.Edge {
 	return []ent.Edge{
 		edge.To("applications", Application.Type),
 		edge.To("sessions", Session.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("resume", Resume.Type).
+			Unique().
+			Annotations(entsql.OnDelete(entsql.Cascade)),
 	}
 }

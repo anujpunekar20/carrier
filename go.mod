@@ -9,6 +9,7 @@ require (
 	github.com/joho/godotenv v1.5.1
 	github.com/lib/pq v1.12.3
 	github.com/microcosm-cc/bluemonday v1.0.27
+	github.com/pgvector/pgvector-go v0.4.1
 	go.akshayshah.org/attest v1.1.0
 	golang.org/x/net v0.53.0
 	golang.org/x/oauth2 v0.36.0

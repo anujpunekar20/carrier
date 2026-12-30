@@ -3612,6 +3612,8 @@ type UserMutation struct {
 	google_sub          *string
 	name                *string
 	created_at          *time.Time
+	resume_rev          *int
+	addresume_rev       *int
 	clearedFields       map[string]struct{}
 	applications        map[int]struct{}
 	removedapplications map[int]struct{}
@@ -3894,6 +3896,62 @@ func (m *UserMutation) ResetCreatedAt() {
 	m.created_at = nil
 }
 
+// SetResumeRev sets the "resume_rev" field.
+func (m *UserMutation) SetResumeRev(i int) {
+	m.resume_rev = &i
+	m.addresume_rev = nil
+}
+
+// ResumeRev returns the value of the "resume_rev" field in the mutation.
+func (m *UserMutation) ResumeRev() (r int, exists bool) {
+	v := m.resume_rev
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldResumeRev returns the old "resume_rev" field's value of the User entity.
+// If the User object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserMutation) OldResumeRev(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldResumeRev is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldResumeRev requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldResumeRev: %w", err)
+	}
+	return oldValue.ResumeRev, nil
+}
+
+// AddResumeRev adds i to the "resume_rev" field.
+func (m *UserMutation) AddResumeRev(i int) {
+	if m.addresume_rev != nil {
+		*m.addresume_rev += i
+	} else {
+		m.addresume_rev = &i
+	}
+}
+
+// AddedResumeRev returns the value that was added to the "resume_rev" field in this mutation.
+func (m *UserMutation) AddedResumeRev() (r int, exists bool) {
+	v := m.addresume_rev
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetResumeRev resets all changes to the "resume_rev" field.
+func (m *UserMutation) ResetResumeRev() {
+	m.resume_rev = nil
+	m.addresume_rev = nil
+}
+
 // AddApplicationIDs adds the "applications" edge to the Application entity by ids.
 func (m *UserMutation) AddApplicationIDs(ids ...int) {
 	if m.applications == nil {
@@ -4075,7 +4133,7 @@ func (m *UserMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *UserMutation) Fields() []string {
-	fields := make([]string, 0, 4)
+	fields := make([]string, 0, 5)
 	if m.email != nil {
 		fields = append(fields, user.FieldEmail)
 	}
@@ -4087,6 +4145,9 @@ func (m *UserMutation) Fields() []string {
 	}
 	if m.created_at != nil {
 		fields = append(fields, user.FieldCreatedAt)
+	}
+	if m.resume_rev != nil {
+		fields = append(fields, user.FieldResumeRev)
 	}
 	return fields
 }
@@ -4104,6 +4165,8 @@ func (m *UserMutation) Field(name string) (ent.Value, bool) {
 		return m.Name()
 	case user.FieldCreatedAt:
 		return m.CreatedAt()
+	case user.FieldResumeRev:
+		return m.ResumeRev()
 	}
 	return nil, false
 }
@@ -4121,6 +4184,8 @@ func (m *UserMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldName(ctx)
 	case user.FieldCreatedAt:
 		return m.OldCreatedAt(ctx)
+	case user.FieldResumeRev:
+		return m.OldResumeRev(ctx)
 	}
 	return nil, fmt.Errorf("unknown User field %s", name)
 }
@@ -4158,6 +4223,13 @@ func (m *UserMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetCreatedAt(v)
 		return nil
+	case user.FieldResumeRev:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetResumeRev(v)
+		return nil
 	}
 	return fmt.Errorf("unknown User field %s", name)
 }
@@ -4165,13 +4237,21 @@ func (m *UserMutation) SetField(name string, value ent.Value) error {
 // AddedFields returns all numeric fields that were incremented/decremented during
 // this mutation.
 func (m *UserMutation) AddedFields() []string {
-	return nil
+	var fields []string
+	if m.addresume_rev != nil {
+		fields = append(fields, user.FieldResumeRev)
+	}
+	return fields
 }
 
 // AddedField returns the numeric value that was incremented/decremented on a field
 // with the given name. The second boolean return value indicates that this field
 // was not set, or was not defined in the schema.
 func (m *UserMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case user.FieldResumeRev:
+		return m.AddedResumeRev()
+	}
 	return nil, false
 }
 
@@ -4180,6 +4260,13 @@ func (m *UserMutation) AddedField(name string) (ent.Value, bool) {
 // type.
 func (m *UserMutation) AddField(name string, value ent.Value) error {
 	switch name {
+	case user.FieldResumeRev:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddResumeRev(v)
+		return nil
 	}
 	return fmt.Errorf("unknown User numeric field %s", name)
 }
@@ -4233,6 +4320,9 @@ func (m *UserMutation) ResetField(name string) error {
 		return nil
 	case user.FieldCreatedAt:
 		m.ResetCreatedAt()
+		return nil
+	case user.FieldResumeRev:
+		m.ResetResumeRev()
 		return nil
 	}
 	return fmt.Errorf("unknown User field %s", name)

@@ -20,6 +20,8 @@ func (User) Fields() []ent.Field {
 		field.String("google_sub").Optional().Nillable().Unique(),
 		field.String("name").Optional(),
 		field.Time("created_at").Default(time.Now).Immutable(),
+		// Bumped by every resume save and delete, so a slow save can tell it is stale.
+		field.Int("resume_rev").Default(0).StructTag(`json:"-"`),
 	}
 }
 

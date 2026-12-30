@@ -73,6 +73,20 @@ func (_c *UserCreate) SetNillableCreatedAt(v *time.Time) *UserCreate {
 	return _c
 }
 
+// SetResumeRev sets the "resume_rev" field.
+func (_c *UserCreate) SetResumeRev(v int) *UserCreate {
+	_c.mutation.SetResumeRev(v)
+	return _c
+}
+
+// SetNillableResumeRev sets the "resume_rev" field if the given value is not nil.
+func (_c *UserCreate) SetNillableResumeRev(v *int) *UserCreate {
+	if v != nil {
+		_c.SetResumeRev(*v)
+	}
+	return _c
+}
+
 // AddApplicationIDs adds the "applications" edge to the Application entity by IDs.
 func (_c *UserCreate) AddApplicationIDs(ids ...int) *UserCreate {
 	_c.mutation.AddApplicationIDs(ids...)
@@ -161,6 +175,10 @@ func (_c *UserCreate) defaults() {
 		v := user.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	if _, ok := _c.mutation.ResumeRev(); !ok {
+		v := user.DefaultResumeRev
+		_c.mutation.SetResumeRev(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -170,6 +188,9 @@ func (_c *UserCreate) check() error {
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "User.created_at"`)}
+	}
+	if _, ok := _c.mutation.ResumeRev(); !ok {
+		return &ValidationError{Name: "resume_rev", err: errors.New(`ent: missing required field "User.resume_rev"`)}
 	}
 	return nil
 }
@@ -213,6 +234,10 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(user.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
+	}
+	if value, ok := _c.mutation.ResumeRev(); ok {
+		_spec.SetField(user.FieldResumeRev, field.TypeInt, value)
+		_node.ResumeRev = value
 	}
 	if nodes := _c.mutation.ApplicationsIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -362,6 +387,24 @@ func (u *UserUpsert) ClearName() *UserUpsert {
 	return u
 }
 
+// SetResumeRev sets the "resume_rev" field.
+func (u *UserUpsert) SetResumeRev(v int) *UserUpsert {
+	u.Set(user.FieldResumeRev, v)
+	return u
+}
+
+// UpdateResumeRev sets the "resume_rev" field to the value that was provided on create.
+func (u *UserUpsert) UpdateResumeRev() *UserUpsert {
+	u.SetExcluded(user.FieldResumeRev)
+	return u
+}
+
+// AddResumeRev adds v to the "resume_rev" field.
+func (u *UserUpsert) AddResumeRev(v int) *UserUpsert {
+	u.Add(user.FieldResumeRev, v)
+	return u
+}
+
 // UpdateNewValues updates the mutable fields using the new values that were set on create.
 // Using this option is equivalent to using:
 //
@@ -460,6 +503,27 @@ func (u *UserUpsertOne) UpdateName() *UserUpsertOne {
 func (u *UserUpsertOne) ClearName() *UserUpsertOne {
 	return u.Update(func(s *UserUpsert) {
 		s.ClearName()
+	})
+}
+
+// SetResumeRev sets the "resume_rev" field.
+func (u *UserUpsertOne) SetResumeRev(v int) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetResumeRev(v)
+	})
+}
+
+// AddResumeRev adds v to the "resume_rev" field.
+func (u *UserUpsertOne) AddResumeRev(v int) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.AddResumeRev(v)
+	})
+}
+
+// UpdateResumeRev sets the "resume_rev" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateResumeRev() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateResumeRev()
 	})
 }
 
@@ -727,6 +791,27 @@ func (u *UserUpsertBulk) UpdateName() *UserUpsertBulk {
 func (u *UserUpsertBulk) ClearName() *UserUpsertBulk {
 	return u.Update(func(s *UserUpsert) {
 		s.ClearName()
+	})
+}
+
+// SetResumeRev sets the "resume_rev" field.
+func (u *UserUpsertBulk) SetResumeRev(v int) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetResumeRev(v)
+	})
+}
+
+// AddResumeRev adds v to the "resume_rev" field.
+func (u *UserUpsertBulk) AddResumeRev(v int) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.AddResumeRev(v)
+	})
+}
+
+// UpdateResumeRev sets the "resume_rev" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateResumeRev() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateResumeRev()
 	})
 }
 

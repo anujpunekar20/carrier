@@ -22,6 +22,8 @@ const (
 	FieldName = "name"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "created_at"
+	// FieldResumeRev holds the string denoting the resume_rev field in the database.
+	FieldResumeRev = "resume_rev"
 	// EdgeApplications holds the string denoting the applications edge name in mutations.
 	EdgeApplications = "applications"
 	// EdgeSessions holds the string denoting the sessions edge name in mutations.
@@ -60,6 +62,7 @@ var Columns = []string{
 	FieldGoogleSub,
 	FieldName,
 	FieldCreatedAt,
+	FieldResumeRev,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -75,6 +78,8 @@ func ValidColumn(column string) bool {
 var (
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
 	DefaultCreatedAt func() time.Time
+	// DefaultResumeRev holds the default value on creation for the "resume_rev" field.
+	DefaultResumeRev int
 )
 
 // OrderOption defines the ordering options for the User queries.
@@ -103,6 +108,11 @@ func ByName(opts ...sql.OrderTermOption) OrderOption {
 // ByCreatedAt orders the results by the created_at field.
 func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
+}
+
+// ByResumeRev orders the results by the resume_rev field.
+func ByResumeRev(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldResumeRev, opts...).ToFunc()
 }
 
 // ByApplicationsCount orders the results by applications count.

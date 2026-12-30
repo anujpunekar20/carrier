@@ -25,27 +25,33 @@ import (
 
 const path = "/api/v1/resume"
 
-// fakeEmbed returns a different vector on every call: the call number, repeated.
+// fakeEmbed returns a different vector on every call, starting with the call number.
 type fakeEmbed struct {
-	calls int
-	kind  voyage.InputType
-	texts []string
-	limit time.Duration // time left on the last call's context
-	err   error
+	calls  int
+	kind   voyage.InputType
+	texts  []string
+	limit  time.Duration // time left on the last call's context
+	err    error
+	during func() // runs once, while the next call is waiting on "Voyage"
 }
 
 func (f *fakeEmbed) embed(ctx context.Context, kind voyage.InputType, texts []string) ([][]float32, error) {
 	f.calls++
+	call := f.calls
 	f.kind = kind
 	f.texts = texts
 	if deadline, ok := ctx.Deadline(); ok {
 		f.limit = time.Until(deadline)
 	}
+	if during := f.during; during != nil {
+		f.during = nil // a save made by during must not run it again
+		during()
+	}
 	if f.err != nil {
 		return nil, f.err
 	}
 	v := make([]float32, voyage.Dimensions)
-	v[0] = float32(f.calls)
+	v[0] = float32(call)
 	return [][]float32{v}, nil
 }
 
@@ -250,6 +256,9 @@ func TestResumeHandlers(t *testing.T) {
 
 		attest.Equal(t, status, http.StatusInternalServerError)
 		attest.Equal(t, out.Error, "internal server error")
+		// The only connection is free again: the failed save left no transaction open.
+		status, _ = do(t, app, cookie, http.MethodGet, nil)
+		attest.Equal(t, status, http.StatusNotFound)
 	})
 
 	t.Run("CancelledCallerWritesNothing", func(t *testing.T) {
@@ -306,6 +315,12 @@ func TestResumeHandlers(t *testing.T) {
 		attest.Equal(t, out.Text, "A's resume")
 	})
 
+	t.Run("JSONHidesResumeRev", func(t *testing.T) {
+		raw, err := json.Marshal(ent.User{ResumeRev: 7})
+		attest.Ok(t, err)
+		attest.False(t, strings.Contains(strings.ToLower(string(raw)), "rev"))
+	})
+
 	t.Run("JSONHidesResume", func(t *testing.T) {
 		raw, err := json.Marshal(ent.Resume{
 			Text:      "secret resume",
@@ -314,5 +329,137 @@ func TestResumeHandlers(t *testing.T) {
 		attest.Ok(t, err)
 		attest.False(t, strings.Contains(string(raw), "secret"))
 		attest.False(t, strings.Contains(string(raw), "0.125"))
+	})
+}
+
+// Each case changes the resume while a save is waiting on Voyage. That save must
+// answer 409 and leave the later change alone.
+func TestSupersededSave(t *testing.T) {
+	const conflict = "Your resume changed while this was saving. Please try again."
+
+	// pending saves "slow" and runs during while its embedding is pending.
+	pending := func(t *testing.T, app *fiber.App, f *fakeEmbed, cookie string, during func()) {
+		t.Helper()
+		f.during = during
+		status, out := put(t, app, cookie, "slow")
+		attest.Equal(t, status, http.StatusConflict)
+		attest.Equal(t, out.Error, conflict)
+		attest.Equal(t, out.Text, "")
+	}
+	missing := func(t *testing.T, app *fiber.App, cookie string) {
+		t.Helper()
+		status, _ := do(t, app, cookie, http.MethodGet, nil)
+		attest.Equal(t, status, http.StatusNotFound)
+	}
+
+	t.Run("ByDelete", func(t *testing.T) {
+		app, client, f := setup(t)
+		_, cookie := login(t, client, "a")
+		put(t, app, cookie, "old")
+
+		var deleted int
+		pending(t, app, f, cookie, func() {
+			deleted, _ = do(t, app, cookie, http.MethodDelete, nil)
+		})
+
+		attest.Equal(t, deleted, http.StatusNoContent)
+		missing(t, app, cookie)
+	})
+
+	t.Run("ByDeleteOfNothing", func(t *testing.T) {
+		app, client, f := setup(t)
+		_, cookie := login(t, client, "a")
+
+		var deleted int
+		pending(t, app, f, cookie, func() {
+			deleted, _ = do(t, app, cookie, http.MethodDelete, nil)
+		})
+
+		attest.Equal(t, deleted, http.StatusNotFound)
+		missing(t, app, cookie)
+
+		// Only the pending save was cancelled: the next one works.
+		status, _ := put(t, app, cookie, "slow")
+		attest.Equal(t, status, http.StatusOK)
+	})
+
+	t.Run("BySaveThenDelete", func(t *testing.T) {
+		app, client, f := setup(t)
+		_, cookie := login(t, client, "a")
+
+		var saved, deleted int
+		pending(t, app, f, cookie, func() {
+			saved, _ = put(t, app, cookie, "newer")
+			deleted, _ = do(t, app, cookie, http.MethodDelete, nil)
+		})
+
+		attest.Equal(t, saved, http.StatusOK)
+		attest.Equal(t, deleted, http.StatusNoContent)
+		missing(t, app, cookie)
+	})
+
+	t.Run("ByNewerSave", func(t *testing.T) {
+		app, client, f := setup(t)
+		uid, cookie := login(t, client, "a")
+
+		var saved int
+		pending(t, app, f, cookie, func() {
+			saved, _ = put(t, app, cookie, "newer")
+		})
+
+		attest.Equal(t, saved, http.StatusOK)
+		got := stored(t, client, uid)
+		attest.Equal(t, got.Text, "newer")
+		attest.Equal(t, got.Embedding.Slice()[0], float32(2)) // the newer save's own vector
+	})
+
+	t.Run("BySavingCurrentText", func(t *testing.T) {
+		app, client, f := setup(t)
+		uid, cookie := login(t, client, "a")
+		put(t, app, cookie, "current")
+
+		var saved int
+		pending(t, app, f, cookie, func() {
+			saved, _ = put(t, app, cookie, "current")
+		})
+
+		attest.Equal(t, saved, http.StatusOK)
+		attest.Equal(t, stored(t, client, uid).Text, "current")
+		attest.Equal(t, f.calls, 2) // the unchanged save made no call
+	})
+
+	t.Run("ByFailedSave", func(t *testing.T) {
+		app, client, f := setup(t)
+		uid, cookie := login(t, client, "a")
+		put(t, app, cookie, "previous")
+
+		var failed int
+		pending(t, app, f, cookie, func() {
+			f.err = errors.New("voyage: unexpected status 500")
+			failed, _ = put(t, app, cookie, "newer")
+			f.err = nil
+		})
+
+		attest.Equal(t, failed, http.StatusBadGateway)
+		got := stored(t, client, uid)
+		attest.Equal(t, got.Text, "previous")
+		attest.Equal(t, got.Embedding.Slice()[0], float32(1))
+	})
+
+	t.Run("NotByAnotherUser", func(t *testing.T) {
+		app, client, f := setup(t)
+		_, a := login(t, client, "a")
+		_, b := login(t, client, "b")
+
+		var saved, deleted int
+		f.during = func() {
+			saved, _ = put(t, app, b, "B's resume")
+			deleted, _ = do(t, app, b, http.MethodDelete, nil)
+		}
+		status, _ := put(t, app, a, "A's resume")
+
+		attest.Equal(t, status, http.StatusOK)
+		attest.Equal(t, saved, http.StatusOK)
+		attest.Equal(t, deleted, http.StatusNoContent)
 	})
 }

@@ -77,6 +77,8 @@ func fail(c fiber.Ctx, err error) error {
 		// Safe to log: voyage errors carry a status or transport detail, never input.
 		log.Printf("resume embedding: %v", err)
 		code, msg = fiber.StatusBadGateway, "matching service unavailable, please try again"
+	case errors.Is(err, ErrSuperseded):
+		code, msg = fiber.StatusConflict, "Your resume changed while this was saving. Please try again."
 	case ent.IsNotFound(err):
 		code, msg = fiber.StatusNotFound, "resume not found"
 	}

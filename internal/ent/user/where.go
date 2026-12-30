@@ -75,6 +75,11 @@ func CreatedAt(v time.Time) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldCreatedAt, v))
 }
 
+// ResumeRev applies equality check predicate on the "resume_rev" field. It's identical to ResumeRevEQ.
+func ResumeRev(v int) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldResumeRev, v))
+}
+
 // EmailEQ applies the EQ predicate on the "email" field.
 func EmailEQ(v string) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldEmail, v))
@@ -328,6 +333,46 @@ func CreatedAtLT(v time.Time) predicate.User {
 // CreatedAtLTE applies the LTE predicate on the "created_at" field.
 func CreatedAtLTE(v time.Time) predicate.User {
 	return predicate.User(sql.FieldLTE(FieldCreatedAt, v))
+}
+
+// ResumeRevEQ applies the EQ predicate on the "resume_rev" field.
+func ResumeRevEQ(v int) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldResumeRev, v))
+}
+
+// ResumeRevNEQ applies the NEQ predicate on the "resume_rev" field.
+func ResumeRevNEQ(v int) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldResumeRev, v))
+}
+
+// ResumeRevIn applies the In predicate on the "resume_rev" field.
+func ResumeRevIn(vs ...int) predicate.User {
+	return predicate.User(sql.FieldIn(FieldResumeRev, vs...))
+}
+
+// ResumeRevNotIn applies the NotIn predicate on the "resume_rev" field.
+func ResumeRevNotIn(vs ...int) predicate.User {
+	return predicate.User(sql.FieldNotIn(FieldResumeRev, vs...))
+}
+
+// ResumeRevGT applies the GT predicate on the "resume_rev" field.
+func ResumeRevGT(v int) predicate.User {
+	return predicate.User(sql.FieldGT(FieldResumeRev, v))
+}
+
+// ResumeRevGTE applies the GTE predicate on the "resume_rev" field.
+func ResumeRevGTE(v int) predicate.User {
+	return predicate.User(sql.FieldGTE(FieldResumeRev, v))
+}
+
+// ResumeRevLT applies the LT predicate on the "resume_rev" field.
+func ResumeRevLT(v int) predicate.User {
+	return predicate.User(sql.FieldLT(FieldResumeRev, v))
+}
+
+// ResumeRevLTE applies the LTE predicate on the "resume_rev" field.
+func ResumeRevLTE(v int) predicate.User {
+	return predicate.User(sql.FieldLTE(FieldResumeRev, v))
 }
 
 // HasApplications applies the HasEdge predicate on the "applications" edge.

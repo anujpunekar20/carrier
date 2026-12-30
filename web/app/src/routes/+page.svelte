@@ -18,7 +18,7 @@
 	}
 
 	function onSearch(q: string) {
-		goto(buildUrl({ q, page: 1 }), { replaceState: true });
+		goto(buildUrl({ q, page: 1 }), { replaceState: true, keepFocus: true });
 	}
 
 	function onFilter(filters: {
@@ -30,11 +30,11 @@
 		sort: string;
 		senior: string;
 	}) {
-		goto(buildUrl({ ...filters, page: 1 }), { replaceState: true });
+		goto(buildUrl({ ...filters, page: 1 }), { replaceState: true, keepFocus: true });
 	}
 
 	function onPage(page: number) {
-		goto(buildUrl({ page }), { replaceState: true });
+		goto(buildUrl({ page }), { replaceState: true, keepFocus: true });
 	}
 </script>
 

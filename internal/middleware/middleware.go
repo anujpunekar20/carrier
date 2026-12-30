@@ -1,7 +1,9 @@
 package middleware
 
 import (
+	"context"
 	"errors"
+	"log"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/cors"
@@ -21,6 +23,24 @@ func ErrorHandler(c fiber.Ctx, err error) error {
 	}
 
 	return c.Status(code).JSON(fiber.Map{"error": msg})
+}
+
+// LogError logs a failed operation by its SQLSTATE, or by the type of the
+// innermost error. It never logs the error's text: Postgres messages can quote
+// the resume or vector in the query. A client that went away is not a failure.
+func LogError(ctx context.Context, op string, err error) {
+	if errors.Is(ctx.Err(), context.Canceled) || errors.Is(err, context.Canceled) {
+		return
+	}
+	var pg interface{ SQLState() string }
+	if errors.As(err, &pg) {
+		log.Printf("%s: SQLSTATE %s", op, pg.SQLState())
+		return
+	}
+	for inner := err; inner != nil; inner = errors.Unwrap(inner) {
+		err = inner
+	}
+	log.Printf("%s: %T", op, err)
 }
 
 // Register attaches global middleware to app in order: recover → logger → cors.

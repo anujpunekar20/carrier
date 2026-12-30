@@ -13,6 +13,8 @@ import (
 	"github.com/anujpunekar20/carrier/internal/ent/migrate"
 	"github.com/anujpunekar20/carrier/internal/jobs"
 	"github.com/anujpunekar20/carrier/internal/middleware"
+	"github.com/anujpunekar20/carrier/internal/resume"
+	"github.com/anujpunekar20/carrier/internal/voyage"
 	"github.com/gofiber/fiber/v3"
 )
 
@@ -57,6 +59,10 @@ func main() {
 	api := app.Group("/api/v1")
 	jobs.RegisterRoutes(api, handler)
 	auth.RegisterRoutes(api, auth.NewHandler(authSvc, oauthCfg, exchange, cfg.AppURL))
+
+	// Without a key the API still runs; saving a resume answers 503.
+	resumeSvc := resume.NewService(client, voyage.New(cfg.VoyageAPIKey).Embed)
+	resume.RegisterRoutes(api, resume.NewHandler(resumeSvc))
 
 	go func() {
 		if err := app.Listen(":3000"); err != nil {

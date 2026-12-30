@@ -10,6 +10,7 @@ run:
 
 test:
 	go test $(shell go list ./... | grep -v /node_modules/)
+	cd web/app && npm test
 
 ## test-pg: run the database, jobs and resume tests against a disposable pgvector Postgres
 test-pg:

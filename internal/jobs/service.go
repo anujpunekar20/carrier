@@ -26,6 +26,7 @@ type ListJobsParams struct {
 	Region         string // "india", "remote" or "india_remote"
 	Status         string // "" all, "any" (has an application for this user) or a status value
 	HideSenior     bool
+	Sort           string // "fit" ranks by resume similarity; anything else is ID order
 	Page           int
 	Limit          int
 }
@@ -35,6 +36,7 @@ type ListJobsResult struct {
 	Total int        `json:"total"`
 	Page  int        `json:"page"`
 	Limit int        `json:"limit"`
+	Sort  string     `json:"sort"` // "fit" when applied
 }
 
 type CreateJobInput struct {
@@ -109,7 +111,12 @@ func (s *Service) ListJobs(ctx context.Context, userID int, p ListJobsParams) (*
 		return nil, err
 	}
 
-	q = q.Order(job.ByID()).
+	order, sort, err := s.jobOrder(ctx, userID, p.Sort)
+	if err != nil {
+		return nil, err
+	}
+
+	q = q.Order(order).
 		Offset((p.Page - 1) * p.Limit).
 		Limit(p.Limit)
 	if userID != 0 {
@@ -125,6 +132,7 @@ func (s *Service) ListJobs(ctx context.Context, userID int, p ListJobsParams) (*
 		Total: total,
 		Page:  p.Page,
 		Limit: p.Limit,
+		Sort:  sort,
 	}, nil
 }
 

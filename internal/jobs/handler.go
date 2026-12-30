@@ -29,10 +29,11 @@ func (h *Handler) ListJobs(c fiber.Ctx) error {
 		HideSenior:     fiber.Query[bool](c, "hide_senior"),
 		Page:           fiber.Query[int](c, "page", 1),
 		Limit:          fiber.Query[int](c, "limit", 20),
+		Sort:           c.Query("sort"),
 	}
 
 	uid, signedIn := auth.CurrentUserID(c)
-	if params.Status != "" && !signedIn {
+	if (params.Status != "" || params.Sort == "fit") && !signedIn {
 		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "sign in required"})
 	}
 

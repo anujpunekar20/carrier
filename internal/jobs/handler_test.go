@@ -141,6 +141,40 @@ func TestJobHandlers(t *testing.T) {
 			attest.Equal(t, result.Total, 1)
 		})
 
+		t.Run("FitAnonymous", func(t *testing.T) {
+			app, _ := setupApp(t)
+			resp := testutil.Do(t, app, http.MethodGet, "/api/v1/jobs/list?sort=fit", nil)
+
+			attest.Equal(t, resp.StatusCode, http.StatusUnauthorized)
+			b, err := io.ReadAll(resp.Body)
+			attest.Ok(t, err)
+			attest.Equal(t, string(b), `{"error":"sign in required"}`)
+		})
+
+		t.Run("FitWithoutResume", func(t *testing.T) {
+			app, client := setupApp(t)
+			_, ck := login(t, client, "a")
+			seed(t, client, "Engineer", "Google", "NYC", "x")
+			seed(t, client, "Designer", "Apple", "SF", "x")
+
+			resp := testutil.DoAs(t, app, ck, http.MethodGet, "/api/v1/jobs/list?sort=fit", nil)
+			attest.Equal(t, resp.StatusCode, http.StatusOK)
+			var result jobs.ListJobsResult
+			testutil.Decode(t, resp, &result)
+			attest.Equal(t, titles(result.Jobs), []string{"Engineer", "Designer"})
+			attest.Equal(t, result.Sort, "")
+		})
+
+		t.Run("UnknownSort", func(t *testing.T) {
+			app, _ := setupApp(t)
+			resp := testutil.Do(t, app, http.MethodGet, "/api/v1/jobs/list?sort=x", nil)
+
+			attest.Equal(t, resp.StatusCode, http.StatusOK)
+			var result jobs.ListJobsResult
+			testutil.Decode(t, resp, &result)
+			attest.Equal(t, result.Sort, "")
+		})
+
 		t.Run("edge only for current user", func(t *testing.T) {
 			app, client := setupApp(t)
 			_, ck := login(t, client, "me")

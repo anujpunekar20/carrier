@@ -27,6 +27,7 @@
 		source: string;
 		status: string;
 		employment_type: string;
+		sort: string;
 		senior: string;
 	}) {
 		goto(buildUrl({ ...filters, page: 1 }), { replaceState: true });
@@ -45,9 +46,16 @@
 		source={data.params.source}
 		status={data.params.status}
 		employment_type={data.params.employment_type}
+		sort={data.params.sort}
 		senior={data.params.senior}
 		onchange={onFilter}
 	/>
+
+	{#if data.params.sort === 'fit' && data.result.sort !== 'fit'}
+		<a href="/resume" class="w-fit text-sm font-medium text-blue-600 hover:underline">
+			Add your resume to sort by fit
+		</a>
+	{/if}
 
 	{#if data.result.jobs.length === 0}
 		<p class="py-16 text-center text-gray-400">No jobs found. Try adjusting your filters.</p>

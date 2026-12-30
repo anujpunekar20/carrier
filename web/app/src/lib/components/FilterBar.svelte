@@ -21,6 +21,7 @@
 		source: string;
 		status: string;
 		employment_type: string;
+		sort: string;
 		senior: string; // 'show' includes senior roles; '' hides them (default)
 	};
 
@@ -30,11 +31,12 @@
 		source = '',
 		status = '',
 		employment_type = '',
+		sort = '',
 		senior = '',
 		onchange
 	}: Partial<Filters> & { onchange: (filters: Filters) => void } = $props();
 
-	let f = $state({ company, region, source, status, employment_type, senior });
+	let f = $state({ company, region, source, status, employment_type, sort, senior });
 
 	function emit() {
 		onchange({ ...f });
@@ -79,6 +81,10 @@
 			<option value="interview">Interview</option>
 			<option value="offer">Offer</option>
 			<option value="rejected">Rejected</option>
+		</select>
+		<select bind:value={f.sort} onchange={emit} aria-label="Sort" class={field}>
+			<option value="">Default order</option>
+			<option value="fit">Best fit</option>
 		</select>
 	{/if}
 	<select bind:value={f.employment_type} onchange={emit} aria-label="Employment type" class={field}>

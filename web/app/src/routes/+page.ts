@@ -14,6 +14,10 @@ export const load: PageLoad = async ({ url, fetch, parent }) => {
 		status: (user
 			? (url.searchParams.get('status') ?? undefined)
 			: undefined) as ListJobsParams['status'],
+		// so do anonymous requests with sort=fit
+		sort: (user && url.searchParams.get('sort') === 'fit'
+			? 'fit'
+			: undefined) as ListJobsParams['sort'],
 		employment_type: url.searchParams.get('employment_type') ?? undefined,
 		page: Number(url.searchParams.get('page') ?? 1),
 		limit: 20

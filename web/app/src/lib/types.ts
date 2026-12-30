@@ -31,6 +31,11 @@ export interface Application {
 	job_id: number;
 }
 
+export interface Resume {
+	text: string;
+	updated_at: string;
+}
+
 export const applicationOf = (j: Job) => j.edges?.applications?.[0];
 
 export interface ListJobsResult {
@@ -38,6 +43,7 @@ export interface ListJobsResult {
 	total: number;
 	page: number;
 	limit: number;
+	sort: string; // 'fit' when applied
 }
 
 export interface ListJobsParams {
@@ -49,6 +55,7 @@ export interface ListJobsParams {
 	employment_type?: string;
 	source?: string;
 	status?: '' | 'any' | AppStatus;
+	sort?: '' | 'fit';
 	page?: number;
 	limit?: number;
 }

@@ -84,6 +84,27 @@ func (_u *UserUpdate) ClearName() *UserUpdate {
 	return _u
 }
 
+// SetResumeRev sets the "resume_rev" field.
+func (_u *UserUpdate) SetResumeRev(v int) *UserUpdate {
+	_u.mutation.ResetResumeRev()
+	_u.mutation.SetResumeRev(v)
+	return _u
+}
+
+// SetNillableResumeRev sets the "resume_rev" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableResumeRev(v *int) *UserUpdate {
+	if v != nil {
+		_u.SetResumeRev(*v)
+	}
+	return _u
+}
+
+// AddResumeRev adds value to the "resume_rev" field.
+func (_u *UserUpdate) AddResumeRev(v int) *UserUpdate {
+	_u.mutation.AddResumeRev(v)
+	return _u
+}
+
 // AddApplicationIDs adds the "applications" edge to the Application entity by IDs.
 func (_u *UserUpdate) AddApplicationIDs(ids ...int) *UserUpdate {
 	_u.mutation.AddApplicationIDs(ids...)
@@ -236,6 +257,12 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.NameCleared() {
 		_spec.ClearField(user.FieldName, field.TypeString)
+	}
+	if value, ok := _u.mutation.ResumeRev(); ok {
+		_spec.SetField(user.FieldResumeRev, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedResumeRev(); ok {
+		_spec.AddField(user.FieldResumeRev, field.TypeInt, value)
 	}
 	if _u.mutation.ApplicationsCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -430,6 +457,27 @@ func (_u *UserUpdateOne) ClearName() *UserUpdateOne {
 	return _u
 }
 
+// SetResumeRev sets the "resume_rev" field.
+func (_u *UserUpdateOne) SetResumeRev(v int) *UserUpdateOne {
+	_u.mutation.ResetResumeRev()
+	_u.mutation.SetResumeRev(v)
+	return _u
+}
+
+// SetNillableResumeRev sets the "resume_rev" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableResumeRev(v *int) *UserUpdateOne {
+	if v != nil {
+		_u.SetResumeRev(*v)
+	}
+	return _u
+}
+
+// AddResumeRev adds value to the "resume_rev" field.
+func (_u *UserUpdateOne) AddResumeRev(v int) *UserUpdateOne {
+	_u.mutation.AddResumeRev(v)
+	return _u
+}
+
 // AddApplicationIDs adds the "applications" edge to the Application entity by IDs.
 func (_u *UserUpdateOne) AddApplicationIDs(ids ...int) *UserUpdateOne {
 	_u.mutation.AddApplicationIDs(ids...)
@@ -612,6 +660,12 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 	}
 	if _u.mutation.NameCleared() {
 		_spec.ClearField(user.FieldName, field.TypeString)
+	}
+	if value, ok := _u.mutation.ResumeRev(); ok {
+		_spec.SetField(user.FieldResumeRev, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedResumeRev(); ok {
+		_spec.AddField(user.FieldResumeRev, field.TypeInt, value)
 	}
 	if _u.mutation.ApplicationsCleared() {
 		edge := &sqlgraph.EdgeSpec{

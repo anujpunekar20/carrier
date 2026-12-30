@@ -12,6 +12,7 @@ import (
 
 	"github.com/anujpunekar20/carrier/internal/ent"
 	entresume "github.com/anujpunekar20/carrier/internal/ent/resume"
+	"github.com/anujpunekar20/carrier/internal/ent/user"
 	"github.com/anujpunekar20/carrier/internal/voyage"
 	"github.com/pgvector/pgvector-go"
 )
@@ -29,6 +30,10 @@ func (e InputError) Error() string { return string(e) }
 // ErrEmbedding marks a failed or timed out embedding call, as opposed to a
 // database failure.
 var ErrEmbedding = errors.New("resume: embedding failed")
+
+// ErrSuperseded marks a save that lost to a delete or another save made while it
+// was waiting for its embedding.
+var ErrSuperseded = errors.New("resume: superseded by a later change")
 
 type Service struct {
 	db    *ent.Client
@@ -50,8 +55,11 @@ func (s *Service) Get(ctx context.Context, userID int) (*ent.Resume, error) {
 }
 
 // Save trims outer whitespace, embeds the text and stores both. Unchanged text
-// is returned as is, without an embedding call. Nothing is written unless the
-// embedding succeeds, so a failure keeps the previous resume.
+// is returned as is, without an embedding call. The resume is only written once
+// the embedding succeeds, so a failure keeps the previous one.
+//
+// Every save and delete first bumps the user's resume_rev. A save whose rev is no
+// longer current when its embedding arrives writes nothing: ErrSuperseded.
 func (s *Service) Save(ctx context.Context, userID int, text string) (*ent.Resume, error) {
 	text = strings.TrimSpace(text)
 	switch {
@@ -61,6 +69,15 @@ func (s *Service) Save(ctx context.Context, userID int, text string) (*ent.Resum
 		return nil, InputError(fmt.Sprintf("resume must be at most %d characters", MaxChars))
 	case strings.ContainsRune(text, 0): // Postgres text cannot hold NUL
 		return nil, InputError("resume contains unsupported characters")
+	}
+
+	// Before the unchanged check: saving the current text again also cancels a
+	// slower save of other text.
+	u, err := s.db.User.UpdateOneID(userID).
+		AddResumeRev(1).
+		Save(ctx)
+	if err != nil {
+		return nil, err
 	}
 
 	old, err := s.Get(ctx, userID)
@@ -76,8 +93,38 @@ func (s *Service) Save(ctx context.Context, userID int, text string) (*ent.Resum
 		return nil, err
 	}
 
-	// Exec honours ctx: nothing is written once ctx is cancelled.
-	if err := s.db.Resume.Create().
+	return s.store(ctx, userID, u.ResumeRev, text, vector)
+}
+
+// store writes the resume if rev is still the user's current one. It honours ctx:
+// nothing is written once ctx is cancelled.
+func (s *Service) store(
+	ctx context.Context,
+	userID int,
+	rev int,
+	text string,
+	vector pgvector.Vector,
+) (*ent.Resume, error) {
+	tx, err := s.db.Tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback() //nolint:errcheck // no-op after Commit
+
+	// An update, not a read: it locks the user's row, so a concurrent save or
+	// delete either finished before this check or waits for the commit.
+	current, err := tx.User.Update().
+		Where(user.ID(userID), user.ResumeRev(rev)).
+		SetResumeRev(rev).
+		Save(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if current == 0 {
+		return nil, ErrSuperseded
+	}
+
+	if err := tx.Resume.Create().
 		SetUserID(userID).
 		SetText(text).
 		SetEmbedding(vector).
@@ -88,7 +135,13 @@ func (s *Service) Save(ctx context.Context, userID int, text string) (*ent.Resum
 		Exec(ctx); err != nil {
 		return nil, err
 	}
-	return s.Get(ctx, userID)
+	saved, err := tx.Resume.Query().
+		Where(entresume.UserID(userID)).
+		Only(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return saved, tx.Commit()
 }
 
 func (s *Service) embedQuery(ctx context.Context, text string) (pgvector.Vector, error) {
@@ -102,13 +155,34 @@ func (s *Service) embedQuery(ctx context.Context, text string) (pgvector.Vector,
 	return pgvector.NewVector(vectors[0]), nil
 }
 
-// Delete removes the user's resume; ent.IsNotFound if there is none.
+// Delete removes the user's resume and cancels any pending save;
+// ent.IsNotFound if there was no resume.
 func (s *Service) Delete(ctx context.Context, userID int) error {
-	id, err := s.db.Resume.Query().
-		Where(entresume.UserID(userID)).
-		OnlyID(ctx)
+	tx, err := s.db.Tx(ctx)
 	if err != nil {
 		return err
 	}
-	return s.db.Resume.DeleteOneID(id).Exec(ctx)
+	defer tx.Rollback() //nolint:errcheck // no-op after Commit
+
+	// The user's row goes first, as in store, so that the two can't deadlock.
+	if err := tx.User.Update().
+		Where(user.ID(userID)).
+		AddResumeRev(1).
+		Exec(ctx); err != nil {
+		return err
+	}
+	deleted, err := tx.Resume.Delete().
+		Where(entresume.UserID(userID)).
+		Exec(ctx)
+	if err != nil {
+		return err
+	}
+	// Commit even if nothing was deleted: the bump cancels a pending first save.
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	if deleted == 0 {
+		return &ent.NotFoundError{}
+	}
+	return nil
 }

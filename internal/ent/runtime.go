@@ -59,4 +59,8 @@ func init() {
 	userDescCreatedAt := userFields[3].Descriptor()
 	// user.DefaultCreatedAt holds the default value on creation for the created_at field.
 	user.DefaultCreatedAt = userDescCreatedAt.Default.(func() time.Time)
+	// userDescResumeRev is the schema descriptor for resume_rev field.
+	userDescResumeRev := userFields[4].Descriptor()
+	// user.DefaultResumeRev holds the default value on creation for the resume_rev field.
+	user.DefaultResumeRev = userDescResumeRev.Default.(int)
 }

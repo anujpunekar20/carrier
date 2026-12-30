@@ -1,7 +1,17 @@
 <script lang="ts">
+	import { afterNavigate } from '$app/navigation';
+
 	let { value = '', onsubmit }: { value?: string; onsubmit: (q: string) => void } = $props();
 
-	let input = $state(value);
+	const fromUrl = () => value;
+
+	let input = $state(fromUrl());
+
+	// Links and Back/Forward reset the box to the URL; changing a filter (goto) keeps
+	// text that was typed but not submitted.
+	afterNavigate(({ type }) => {
+		if (type === 'link' || type === 'popstate') input = fromUrl();
+	});
 
 	function handleSubmit(e: Event) {
 		e.preventDefault();

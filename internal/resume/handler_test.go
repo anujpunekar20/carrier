@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"strings"
@@ -19,6 +20,7 @@ import (
 	"github.com/anujpunekar20/carrier/internal/testutil"
 	"github.com/anujpunekar20/carrier/internal/voyage"
 	"github.com/gofiber/fiber/v3"
+	"github.com/lib/pq"
 	"github.com/pgvector/pgvector-go"
 	"go.akshayshah.org/attest"
 )
@@ -103,6 +105,16 @@ func put(t *testing.T, app *fiber.App, cookie, text string) (int, body) {
 	return do(t, app, cookie, http.MethodPut, map[string]string{"text": text})
 }
 
+// captureLog redirects the standard logger to the returned buffer for the test.
+func captureLog(t *testing.T) *bytes.Buffer {
+	t.Helper()
+	var logged bytes.Buffer
+	output := log.Writer()
+	log.SetOutput(&logged)
+	t.Cleanup(func() { log.SetOutput(output) })
+	return &logged
+}
+
 func stored(t *testing.T, client *ent.Client, uid int) *ent.Resume {
 	t.Helper()
 	return client.Resume.Query().
@@ -111,6 +123,30 @@ func stored(t *testing.T, client *ent.Client, uid int) *ent.Resume {
 }
 
 func TestResumeHandlers(t *testing.T) {
+	t.Run("NeverCached", func(t *testing.T) {
+		app, client, _ := setup(t)
+		_, cookie := login(t, client, "a")
+
+		for _, tc := range []struct {
+			cookie, method string
+			in             any
+			status         int
+		}{
+			{"", http.MethodGet, nil, http.StatusUnauthorized},
+			{cookie, http.MethodGet, nil, http.StatusNotFound},
+			{cookie, http.MethodPut, "not an object", http.StatusBadRequest},
+			{cookie, http.MethodPut, map[string]string{"text": "text"}, http.StatusOK},
+			{cookie, http.MethodGet, nil, http.StatusOK},
+			{cookie, http.MethodPost, nil, http.StatusMethodNotAllowed},
+			{cookie, http.MethodDelete, nil, http.StatusNoContent},
+		} {
+			resp := testutil.DoAs(t, app, tc.cookie, tc.method, path, tc.in)
+			_ = resp.Body.Close()
+			attest.Equal(t, resp.StatusCode, tc.status)
+			attest.Equal(t, resp.Header.Get("Cache-Control"), "no-store")
+		}
+	})
+
 	t.Run("RequiresSignIn", func(t *testing.T) {
 		app, _, f := setup(t)
 
@@ -211,10 +247,7 @@ func TestResumeHandlers(t *testing.T) {
 				put(t, app, cookie, "first")
 				before := stored(t, client, uid)
 				f.err = failure
-				var logged bytes.Buffer
-				output := log.Writer()
-				log.SetOutput(&logged)
-				t.Cleanup(func() { log.SetOutput(output) })
+				logged := captureLog(t)
 
 				status, out := put(t, app, cookie, "private replacement text")
 
@@ -231,6 +264,17 @@ func TestResumeHandlers(t *testing.T) {
 		}
 	})
 
+	t.Run("CancelledCallerIsNotLogged", func(t *testing.T) {
+		app, client, f := setup(t)
+		_, cookie := login(t, client, "a")
+		logged := captureLog(t)
+		f.err = fmt.Errorf("voyage: %w", context.Canceled)
+
+		put(t, app, cookie, "text")
+
+		attest.Equal(t, logged.String(), "")
+	})
+
 	t.Run("NotConfigured", func(t *testing.T) {
 		client := testutil.NewClient(t)
 		app := newApp(client, voyage.New("").Embed)
@@ -245,17 +289,20 @@ func TestResumeHandlers(t *testing.T) {
 
 	t.Run("DatabaseFailure", func(t *testing.T) {
 		app, client, _ := setup(t)
+		logged := captureLog(t)
 		_, cookie := login(t, client, "a")
 		client.Resume.Use(func(ent.Mutator) ent.Mutator {
 			return ent.MutateFunc(func(context.Context, ent.Mutation) (ent.Value, error) {
-				return nil, errors.New("database down")
+				return nil, &pq.Error{Code: "22P02", Message: "bad value: private resume text"}
 			})
 		})
 
-		status, out := put(t, app, cookie, "text")
+		status, out := put(t, app, cookie, "private resume text")
 
 		attest.Equal(t, status, http.StatusInternalServerError)
 		attest.Equal(t, out.Error, "internal server error")
+		attest.True(t, strings.Contains(logged.String(), "save resume: SQLSTATE 22P02"))
+		attest.False(t, strings.Contains(logged.String(), "private"))
 		// The only connection is free again: the failed save left no transaction open.
 		status, _ = do(t, app, cookie, http.MethodGet, nil)
 		attest.Equal(t, status, http.StatusNotFound)

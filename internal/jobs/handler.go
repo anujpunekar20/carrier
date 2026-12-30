@@ -6,6 +6,7 @@ import (
 	"github.com/anujpunekar20/carrier/internal/auth"
 	"github.com/anujpunekar20/carrier/internal/ent"
 	"github.com/anujpunekar20/carrier/internal/ent/application"
+	"github.com/anujpunekar20/carrier/internal/middleware"
 	"github.com/gofiber/fiber/v3"
 )
 
@@ -39,9 +40,7 @@ func (h *Handler) ListJobs(c fiber.Ctx) error {
 
 	result, err := h.service.ListJobs(c.Context(), uid, params)
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "internal server error",
-		})
+		return internalError(c, "list jobs", err)
 	}
 	return c.JSON(result)
 }
@@ -62,9 +61,7 @@ func (h *Handler) GetJob(c fiber.Ctx) error {
 				"error": "job not found",
 			})
 		}
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "internal server error",
-		})
+		return internalError(c, "get job", err)
 	}
 	return c.JSON(j)
 }
@@ -96,7 +93,7 @@ func (h *Handler) SaveApplication(c fiber.Ctx) error {
 		case ent.IsValidationError(err):
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "notes must be at most 5000 characters"})
 		}
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "internal server error"})
+		return internalError(c, "save application", err)
 	}
 	return c.JSON(a)
 }
@@ -112,7 +109,13 @@ func (h *Handler) DeleteApplication(c fiber.Ctx) error {
 		if ent.IsNotFound(err) {
 			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "application not found"})
 		}
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "internal server error"})
+		return internalError(c, "delete application", err)
 	}
 	return c.SendStatus(fiber.StatusNoContent)
+}
+
+// internalError logs err under op and answers 500 without its details.
+func internalError(c fiber.Ctx, op string, err error) error {
+	middleware.LogError(c.Context(), op, err)
+	return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "internal server error"})
 }

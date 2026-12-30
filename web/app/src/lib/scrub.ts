@@ -19,7 +19,10 @@ const PROFILE_HOSTS = [
 	'twitter\\.com',
 	'x\\.com',
 	'behance\\.net',
-	'dribbble\\.com'
+	'dribbble\\.com',
+	'facebook\\.com',
+	'instagram\\.com',
+	't\\.me'
 ].join('|');
 
 const PATH = '[^\\s<>"()|,;•·[\\]]+';

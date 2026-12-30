@@ -1,13 +1,18 @@
 package middleware_test
 
 import (
+	"bytes"
+	"context"
 	"errors"
+	"fmt"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/anujpunekar20/carrier/internal/middleware"
 	"github.com/gofiber/fiber/v3"
+	"github.com/lib/pq"
 	"go.akshayshah.org/attest"
 )
 
@@ -15,6 +20,57 @@ func newApp() *fiber.App {
 	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
 	middleware.Register(app, "http://localhost:5173")
 	return app
+}
+
+func TestLogError(t *testing.T) {
+	const private = "invalid input syntax for type vector: private text"
+	cancelled, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	for name, tc := range map[string]struct {
+		ctx  context.Context
+		err  error
+		want string
+	}{
+		"SQLState": {
+			ctx:  t.Context(),
+			err:  fmt.Errorf("%s: %w", private, &pq.Error{Code: "22P02", Message: private}),
+			want: "save resume: SQLSTATE 22P02\n",
+		},
+		"GoType": {
+			ctx:  t.Context(),
+			err:  fmt.Errorf("%s: %w", private, errors.New(private)),
+			want: "save resume: *errors.errorString\n",
+		},
+		"Timeout": {
+			ctx:  t.Context(),
+			err:  context.DeadlineExceeded,
+			want: "save resume: context.deadlineExceededError\n",
+		},
+		"ClientCancelled": {
+			ctx: t.Context(),
+			err: fmt.Errorf("query: %w", context.Canceled),
+		},
+		"ClientCancelledQuery": { // Postgres reports it as a query error
+			ctx: cancelled,
+			err: &pq.Error{Code: "57014"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var logged bytes.Buffer
+			output, flags := log.Writer(), log.Flags()
+			log.SetOutput(&logged)
+			log.SetFlags(0)
+			t.Cleanup(func() {
+				log.SetOutput(output)
+				log.SetFlags(flags)
+			})
+
+			middleware.LogError(tc.ctx, "save resume", tc.err)
+
+			attest.Equal(t, logged.String(), tc.want)
+		})
+	}
 }
 
 func TestErrorHandler(t *testing.T) {

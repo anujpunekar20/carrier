@@ -1,12 +1,14 @@
 package resume
 
 import (
+	"context"
 	"errors"
 	"log"
 	"time"
 
 	"github.com/anujpunekar20/carrier/internal/auth"
 	"github.com/anujpunekar20/carrier/internal/ent"
+	"github.com/anujpunekar20/carrier/internal/middleware"
 	"github.com/anujpunekar20/carrier/internal/voyage"
 	"github.com/gofiber/fiber/v3"
 )
@@ -29,7 +31,7 @@ func (h *Handler) Get(c fiber.Ctx) error {
 	uid, _ := auth.CurrentUserID(c) // routed behind RequireUser
 	r, err := h.service.Get(c.Context(), uid)
 	if err != nil {
-		return fail(c, err)
+		return fail(c, "get resume", err)
 	}
 	return c.JSON(response{
 		Text:      r.Text,
@@ -48,7 +50,7 @@ func (h *Handler) Save(c fiber.Ctx) error {
 	uid, _ := auth.CurrentUserID(c) // routed behind RequireUser
 	r, err := h.service.Save(c.Context(), uid, in.Text)
 	if err != nil {
-		return fail(c, err)
+		return fail(c, "save resume", err)
 	}
 	return c.JSON(response{
 		Text:      r.Text,
@@ -59,13 +61,14 @@ func (h *Handler) Save(c fiber.Ctx) error {
 func (h *Handler) Delete(c fiber.Ctx) error {
 	uid, _ := auth.CurrentUserID(c) // routed behind RequireUser
 	if err := h.service.Delete(c.Context(), uid); err != nil {
-		return fail(c, err)
+		return fail(c, "delete resume", err)
 	}
 	return c.SendStatus(fiber.StatusNoContent)
 }
 
 // fail maps a service error to a fixed message; the error itself is never sent.
-func fail(c fiber.Ctx, err error) error {
+// Unexpected errors are logged under op.
+func fail(c fiber.Ctx, op string, err error) error {
 	var input InputError
 	code, msg := fiber.StatusInternalServerError, "internal server error"
 	switch {
@@ -75,12 +78,16 @@ func fail(c fiber.Ctx, err error) error {
 		code, msg = fiber.StatusServiceUnavailable, "resume matching is not configured"
 	case errors.Is(err, ErrEmbedding):
 		// Safe to log: voyage errors carry a status or transport detail, never input.
-		log.Printf("resume embedding: %v", err)
+		if !errors.Is(err, context.Canceled) { // the client went away
+			log.Printf("resume embedding: %v", err)
+		}
 		code, msg = fiber.StatusBadGateway, "matching service unavailable, please try again"
 	case errors.Is(err, ErrSuperseded):
 		code, msg = fiber.StatusConflict, "Your resume changed while this was saving. Please try again."
 	case ent.IsNotFound(err):
 		code, msg = fiber.StatusNotFound, "resume not found"
+	default:
+		middleware.LogError(c.Context(), op, err)
 	}
 	return c.Status(code).JSON(fiber.Map{"error": msg})
 }

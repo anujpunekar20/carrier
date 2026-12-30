@@ -129,6 +129,38 @@ func TestEmbedPending(t *testing.T) {
 		attest.Equal(t, f.sizes(), []int{100, 1})
 	})
 
+	t.Run("StoresOwnVector", func(t *testing.T) {
+		svc, client := setup(t)
+		createMany(t, svc, 101, "short") // two batches
+		var calls int
+
+		// Each vector names the job its text came from: "Dev 7" gets {7}.
+		_, err := svc.EmbedPending(t.Context(), func(
+			_ context.Context,
+			_ voyage.InputType,
+			texts []string,
+		) ([][]float32, error) {
+			calls++
+			vectors := make([][]float32, len(texts))
+			for i, text := range texts {
+				var n float32
+				if _, err := fmt.Sscanf(text, "Dev %f\n", &n); err != nil {
+					return nil, err
+				}
+				vectors[i] = []float32{n}
+			}
+			return vectors, nil
+		})
+
+		attest.Ok(t, err)
+		attest.Equal(t, calls, 2)
+		rows := client.JobEmbedding.Query().WithJob().AllX(t.Context())
+		attest.Equal(t, len(rows), 101)
+		for _, row := range rows {
+			attest.Equal(t, fmt.Sprintf("Dev %v", row.Embedding.Slice()[0]), row.Edges.Job.Title)
+		}
+	})
+
 	t.Run("SplitsBatches/ByRunes", func(t *testing.T) {
 		svc, _ := setup(t)
 		createMany(t, svc, 30, strings.Repeat("é", 24_000))

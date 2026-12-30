@@ -1,8 +1,10 @@
 package jobs_test
 
 import (
+	"bytes"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"strings"
 	"testing"
@@ -173,6 +175,44 @@ func TestJobHandlers(t *testing.T) {
 			var result jobs.ListJobsResult
 			testutil.Decode(t, resp, &result)
 			attest.Equal(t, result.Sort, "")
+		})
+
+		// SQLite has no <=>, so ranking by fit here would also fail the request.
+		t.Run("ResumeWithoutFitSort", func(t *testing.T) {
+			app, client := setupApp(t)
+			uid, ck := login(t, client, "a")
+			client.Resume.Create().
+				SetUserID(uid).
+				SetText("resume").
+				SetEmbedding(vector(1)).
+				ExecX(t.Context())
+			far := seed(t, client, "far", "Google", "NYC", "x")
+			near := seed(t, client, "near", "Apple", "SF", "x")
+			embed(t, client, far, vector(0, 1))
+			embed(t, client, near, vector(1))
+
+			for _, query := range []string{"", "?sort=", "?sort=x", "?sort=FIT"} {
+				resp := testutil.DoAs(t, app, ck, http.MethodGet, "/api/v1/jobs/list"+query, nil)
+				attest.Equal(t, resp.StatusCode, http.StatusOK)
+				var result jobs.ListJobsResult
+				testutil.Decode(t, resp, &result)
+				attest.Equal(t, titles(result.Jobs), []string{"far", "near"})
+				attest.Equal(t, result.Sort, "")
+			}
+		})
+
+		t.Run("LogsFailure", func(t *testing.T) {
+			app, client := setupApp(t)
+			var logged bytes.Buffer
+			output := log.Writer()
+			log.SetOutput(&logged)
+			t.Cleanup(func() { log.SetOutput(output) })
+			attest.Ok(t, client.Close())
+
+			resp := testutil.Do(t, app, http.MethodGet, "/api/v1/jobs/list", nil)
+
+			attest.Equal(t, resp.StatusCode, http.StatusInternalServerError)
+			attest.True(t, strings.Contains(logged.String(), "list jobs: *errors.errorString"))
 		})
 
 		t.Run("edge only for current user", func(t *testing.T) {

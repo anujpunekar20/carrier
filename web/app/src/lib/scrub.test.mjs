@@ -29,7 +29,11 @@ test('removes emails and links', () => {
 		'www.example.com/me',
 		'linkedin.com/in/someone',
 		'in.linkedin.com/in/someone',
-		'GitHub.com/someone'
+		'GitHub.com/someone',
+		'facebook.com/someone',
+		'm.facebook.com/someone',
+		'instagram.com/someone',
+		't.me/someone'
 	]) {
 		assert.equal(scrub(input), '', shows(input));
 	}
@@ -60,6 +64,9 @@ test('kept: dates, metrics, skills and non-profile domains', () => {
 		'99.95% uptime',
 		'GitLab.com migration',
 		'notgithub.com/repo',
+		'notfacebook.com/page',
+		'about.me/page',
+		'Instagram.com campaigns',
 		'  Go    PostgreSQL\tDocker  '
 	]) {
 		assert.equal(scrub(input, 'Asha Rao'), input, shows(input));

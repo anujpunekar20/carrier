@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { afterNavigate, beforeNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 
 	// Keep in sync with the scrapers registered in cmd/scraper/main.go.
@@ -36,7 +37,24 @@
 		onchange
 	}: Partial<Filters> & { onchange: (filters: Filters) => void } = $props();
 
-	let f = $state({ company, region, source, status, employment_type, sort, senior });
+	const fromUrl = () => ({ company, region, source, status, employment_type, sort, senior });
+
+	let f = $state(fromUrl());
+	let companyInput: HTMLInputElement;
+
+	// Follow the URL after every navigation, even one that only cancelled a filter
+	// change and so left the props as they were.
+	afterNavigate(({ type }) => {
+		if (type === 'enter') return;
+		const typing = type === 'goto' && document.activeElement === companyInput;
+		f = { ...fromUrl(), ...(typing && { company: f.company }) };
+	});
+
+	// Going back drops a half-typed company first: SvelteKit blurs the field, and the
+	// change event would send the user forward again.
+	beforeNavigate(({ type }) => {
+		if (type === 'popstate') f = fromUrl();
+	});
 
 	function emit() {
 		onchange({ ...f });
@@ -54,6 +72,7 @@
 <div class="flex flex-wrap items-center gap-2">
 	<input
 		type="text"
+		bind:this={companyInput}
 		bind:value={f.company}
 		onchange={emit}
 		placeholder="Company"

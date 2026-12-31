@@ -10,7 +10,6 @@ import (
 	"github.com/anujpunekar20/carrier/internal/auth"
 	"github.com/anujpunekar20/carrier/internal/config"
 	"github.com/anujpunekar20/carrier/internal/database"
-	"github.com/anujpunekar20/carrier/internal/ent/migrate"
 	"github.com/anujpunekar20/carrier/internal/jobs"
 	"github.com/anujpunekar20/carrier/internal/middleware"
 	"github.com/anujpunekar20/carrier/internal/resume"
@@ -33,11 +32,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	if err := client.Schema.Create(
-		context.Background(),
-		migrate.WithDropIndex(true),
-		migrate.WithDropColumn(true),
-	); err != nil {
+	if err := database.Migrate(context.Background(), client); err != nil {
 		log.Fatalf("failed to run migrations: %v", err)
 	}
 

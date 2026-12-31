@@ -4,15 +4,17 @@ import (
 	"context"
 	"errors"
 	"log"
+	"os"
 	"time"
 
 	"github.com/anujpunekar20/carrier/internal/config"
 	"github.com/anujpunekar20/carrier/internal/database"
-	"github.com/anujpunekar20/carrier/internal/ent/migrate"
 	"github.com/anujpunekar20/carrier/internal/jobs"
+	"github.com/anujpunekar20/carrier/internal/middleware"
 	"github.com/anujpunekar20/carrier/internal/scraper"
 	"github.com/anujpunekar20/carrier/internal/scraper/sites"
 	"github.com/anujpunekar20/carrier/internal/voyage"
+	"github.com/lib/pq"
 )
 
 func main() {
@@ -28,14 +30,18 @@ func main() {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 
-	if err := client.Schema.Create(
-		ctx,
-		migrate.WithDropIndex(true),
-		migrate.WithDropColumn(true),
-	); err != nil {
+	// Only the API changes tables: an outdated scraper must not.
+	if err := database.CheckSchema(ctx, client); err != nil {
+		op := "check database"
+		// 42P01 is a missing table, 42703 a missing column.
+		var pqErr *pq.Error
+		if errors.As(err, &pqErr) && (pqErr.Code == "42P01" || pqErr.Code == "42703") {
+			op = "database isn't ready: start the API once, then run the scraper again"
+		}
+		middleware.LogError(ctx, op, err)
 		cancel()
 		_ = client.Close()
-		log.Fatalf("migrate: %v", err)
+		os.Exit(1)
 	}
 
 	svc := jobs.NewService(client)

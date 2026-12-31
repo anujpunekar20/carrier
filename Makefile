@@ -36,7 +36,7 @@ fmt:
 	cd web/app && npm run format
 
 gen:
-	GOTOOLCHAIN=go1.25.0 go generate ./internal/ent/...
+	GOTOOLCHAIN=go1.26.12 go generate ./internal/ent/...
 
 tidy:
 	go mod tidy

@@ -65,8 +65,8 @@ func main() {
 	resume.RegisterRoutes(api, resume.NewHandler(resumeSvc))
 
 	go func() {
-		if err := app.Listen(":3000"); err != nil {
-			log.Printf("Server error: %v", err)
+		if err := app.Listen(":" + cfg.Port); err != nil {
+			log.Fatalf("Server error: %v", err)
 		}
 	}()
 

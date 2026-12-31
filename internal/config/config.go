@@ -1,6 +1,7 @@
 package config
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 	"strings"
@@ -14,7 +15,9 @@ type Config struct {
 	DBUser     string
 	DBPassword string
 	DBName     string
+	DBSSLMode  string
 	AppURL     string
+	Port       string
 
 	GoogleClientID     string
 	GoogleClientSecret string
@@ -26,7 +29,8 @@ type Config struct {
 func NewConfig(envFile string) (*Config, error) {
 	if _, err := os.Stat(envFile); err == nil {
 		if err := godotenv.Load(envFile); err != nil {
-			return nil, fmt.Errorf("load %s: %w", envFile, err)
+			// The parser's error quotes the file's text, secrets included.
+			return nil, fmt.Errorf("load %s: invalid format or unreadable file", envFile)
 		}
 	}
 	return &Config{
@@ -35,7 +39,9 @@ func NewConfig(envFile string) (*Config, error) {
 		DBUser:     os.Getenv("DB_USER"),
 		DBPassword: os.Getenv("DB_PASSWORD"),
 		DBName:     os.Getenv("DB_NAME"),
+		DBSSLMode:  cmp.Or(os.Getenv("DB_SSLMODE"), "verify-full"),
 		AppURL:     strings.TrimRight(os.Getenv("APP_URL"), "/"),
+		Port:       cmp.Or(os.Getenv("PORT"), "3000"),
 
 		GoogleClientID:     os.Getenv("GOOGLE_CLIENT_ID"),
 		GoogleClientSecret: os.Getenv("GOOGLE_CLIENT_SECRET"),

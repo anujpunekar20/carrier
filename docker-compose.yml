@@ -23,6 +23,7 @@ services:
       DB_USER: anuj
       DB_PASSWORD: password
       DB_NAME: carrier
+      DB_SSLMODE: disable
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
       APP_URL: ${APP_URL}
@@ -40,6 +41,7 @@ services:
       DB_USER: anuj
       DB_PASSWORD: password
       DB_NAME: carrier
+      DB_SSLMODE: disable
       VOYAGE_API_KEY: ${VOYAGE_API_KEY:-}
     depends_on:
       db:

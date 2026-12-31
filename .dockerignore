@@ -3,3 +3,8 @@
 .claude/
 *.md
 .env*
+**/node_modules
+**/.env*
+web/app/build
+web/app/.svelte-kit
+backups/

@@ -18,6 +18,8 @@ type Config struct {
 	DBSSLMode  string
 	AppURL     string
 	Port       string
+	// WebDir holds the built website; empty serves the API only.
+	WebDir string
 
 	GoogleClientID     string
 	GoogleClientSecret string
@@ -42,6 +44,7 @@ func NewConfig(envFile string) (*Config, error) {
 		DBSSLMode:  cmp.Or(os.Getenv("DB_SSLMODE"), "verify-full"),
 		AppURL:     strings.TrimRight(os.Getenv("APP_URL"), "/"),
 		Port:       cmp.Or(os.Getenv("PORT"), "3000"),
+		WebDir:     os.Getenv("WEB_DIR"),
 
 		GoogleClientID:     os.Getenv("GOOGLE_CLIENT_ID"),
 		GoogleClientSecret: os.Getenv("GOOGLE_CLIENT_SECRET"),

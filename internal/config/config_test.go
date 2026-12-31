@@ -14,20 +14,24 @@ func TestNewConfig(t *testing.T) {
 	t.Run("Defaults", func(t *testing.T) {
 		t.Setenv("DB_SSLMODE", "")
 		t.Setenv("PORT", "")
+		t.Setenv("WEB_DIR", "")
 
 		cfg, err := config.NewConfig("")
 		attest.Ok(t, err)
 		attest.Equal(t, cfg.DBSSLMode, "verify-full")
 		attest.Equal(t, cfg.Port, "3000")
+		attest.Equal(t, cfg.WebDir, "")
 	})
 	t.Run("FromEnvironment", func(t *testing.T) {
 		t.Setenv("DB_SSLMODE", "disable")
 		t.Setenv("PORT", "8080")
+		t.Setenv("WEB_DIR", "/web")
 
 		cfg, err := config.NewConfig("")
 		attest.Ok(t, err)
 		attest.Equal(t, cfg.DBSSLMode, "disable")
 		attest.Equal(t, cfg.Port, "8080")
+		attest.Equal(t, cfg.WebDir, "/web")
 	})
 	// The parser quotes the offending text, which may be a secret.
 	t.Run("BadEnvFileHidesContents", func(t *testing.T) {

@@ -3,15 +3,18 @@
 	import JobMeta from '$lib/components/JobMeta.svelte';
 	import StatusSelect from '$lib/components/StatusSelect.svelte';
 	import NotesEditor from '$lib/components/NotesEditor.svelte';
-	import { applicationOf } from '$lib/types';
+	import { applicationOf, type Job } from '$lib/types';
 	import { saveApplication, deleteApplication, failure, signInHref } from '$lib/api';
 	import { page } from '$app/state';
 	import type { PageData } from './$types';
 
-	let { data }: { data: PageData } = $props();
+	// without a job, the layout shows data.problem instead of this page
+	let { data }: { data: PageData & { job: Job } } = $props();
 
+	// data is new after every load, even one of another part of the page; the job may not be
+	let job = $derived(data.job);
 	// writable $derived: re-derives when the job changes, local assignments override
-	let app = $derived(applicationOf(data.job));
+	let app = $derived(applicationOf(job));
 	let error = $state('');
 	let busy = $state(false);
 

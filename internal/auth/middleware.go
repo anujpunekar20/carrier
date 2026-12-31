@@ -1,6 +1,10 @@
 package auth
 
-import "github.com/gofiber/fiber/v3"
+import (
+	"strings"
+
+	"github.com/gofiber/fiber/v3"
+)
 
 // CurrentUserID returns the signed-in user's id; ok is false when anonymous.
 func CurrentUserID(c fiber.Ctx) (int, bool) {
@@ -10,9 +14,12 @@ func CurrentUserID(c fiber.Ctx) (int, bool) {
 
 // Session sets the user_id local from the session cookie. It never rejects:
 // a missing, unknown or expired cookie just leaves the request anonymous.
+// Signing in with Google doesn't need it, and is a page of its own, where a
+// database error would show as raw JSON.
 func Session(svc *Service) fiber.Handler {
 	return func(c fiber.Ctx) error {
-		if token := c.Cookies(SessionCookie); token != "" {
+		token := c.Cookies(SessionCookie)
+		if token != "" && !strings.HasPrefix(c.Path(), "/api/v1/auth/google") {
 			id, ok, err := svc.SessionUser(c.Context(), token)
 			if err != nil {
 				return err

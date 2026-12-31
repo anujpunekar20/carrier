@@ -1,10 +1,24 @@
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { failure, getJob, getResume, goTo, me, onWaking, saveApplication, wake } from './api.ts';
+import {
+	deleteResume,
+	failure,
+	getJob,
+	getResume,
+	goTo,
+	isElsewhere,
+	me,
+	onWaking,
+	saveApplication,
+	stopWaiting,
+	wake
+} from './api.ts';
 
 const FAILED = "Carrier isn't responding. Please try again in a few minutes.";
 const ASLEEP = 'Carrier was asleep. Please try again in a minute.';
 const OFFLINE = "You're offline. Check your connection and try again.";
+const WRONG = 'Something went wrong. Please try again.';
+const BUSY = 'Too many requests. Please try again in a few minutes.';
 
 const page = (path) => new URL(path, 'http://carrier.test');
 const json = (status, body) => () => new Response(JSON.stringify(body), { status });
@@ -85,31 +99,66 @@ for (const [name, answer] of Object.entries({
 	});
 }
 
-for (const [status, error] of [
+for (const [status, error, shown = error] of [
 	[400, 'invalid id'],
 	[404, 'job not found'],
 	[429, 'too many requests'],
-	[500, 'internal server error'],
+	[500, 'internal server error', WRONG],
 	[502, 'matching failed'],
-	[503, 'resume matching is not configured']
+	[503, 'resume matching is not configured'],
+	[429, '', BUSY]
 ]) {
-	test(`GET does not retry our own ${status}`, async (t) => {
+	test(`GET does not retry our own ${status} "${error}"`, async (t) => {
 		const fetch = server(json(status, { error }));
 		const got = track(getJob(1, fetch, page('/')));
 		await pass(t, 100);
-		assert.equal(got.error.message, error);
+		assert.equal(got.error.message, shown);
 		assert.equal(got.error.status, status);
 		assert.equal(fetch.calls, 1);
 		assert.deepEqual(line, []);
 	});
 }
 
-test('GET does not retry a 500 without a readable body, and its message is not empty', async (t) => {
-	const fetch = server(html(500));
-	const got = track(getJob(1, fetch, page('/')));
-	await pass(t, 100);
-	assert.ok(got.error.message);
-	assert.equal(fetch.calls, 1);
+for (const [status, message] of [
+	[400, WRONG],
+	[401, WRONG],
+	[404, WRONG],
+	[429, BUSY],
+	[500, WRONG]
+]) {
+	test(`a ${status} that is not ours: no retry, and not taken for Carrier's answer`, async (t) => {
+		const fetch = server(html(status));
+		const got = track(getJob(1, fetch, page('/')));
+		await pass(t, 100);
+		assert.equal(got.error.message, message);
+		assert.equal(got.error.status, undefined);
+		assert.equal(fetch.calls, 1);
+		assert.deepEqual(line, []);
+
+		// "no resume" and "signed out" would be wrong
+		await assert.rejects(getResume(server(html(status)), page('/')), { message });
+		await assert.rejects(me(server(html(status))), { message });
+
+		t.mock.method(globalThis, 'fetch', fetch);
+		await assert.rejects(wake(), { message });
+		await assert.rejects(deleteResume(), { message });
+		await assert.rejects(saveApplication(1, {}), (e) => failure(e, 'Failed to save') === message);
+	});
+}
+
+test('failure: the fallback, or a sentence that says more', () => {
+	const error = (message, status) => Object.assign(new Error(message), { status });
+	assert.equal(failure(error('job not found', 404), 'Failed'), 'Failed');
+	assert.equal(failure(error(WRONG, 500), 'Failed'), 'Failed');
+	assert.equal(failure(error('Slow down.', 429), 'Failed'), 'Slow down.');
+	assert.equal(failure(error(OFFLINE), 'Failed'), OFFLINE);
+});
+
+test('isElsewhere: another page or other filters, not another fragment', () => {
+	goTo(page('/?q=go'));
+	assert.equal(isElsewhere(page('/?q=go#x')), false);
+	assert.equal(isElsewhere(page('/?q=rust')), true);
+	assert.equal(isElsewhere(page('/jobs/1')), true);
 });
 
 test('GET waits longer each time and gives up after 90 seconds', async (t) => {
@@ -243,6 +292,21 @@ test('going to another page stops the retries and takes the line away', async (t
 	}
 });
 
+test('stopWaiting stops GETs for the page the visitor stays on', async (t) => {
+	const fetch = server(html(502));
+	const got = track(getJob(1, fetch, page('/')));
+	const check = track(me(server('silent'), page('/')));
+	await pass(t, 5);
+	stopWaiting();
+	await settle();
+	assert.equal(got.error.name, 'AbortError');
+	assert.equal(check.error.name, 'AbortError');
+	assert.deepEqual(line, [true, false]);
+	const { calls } = fetch;
+	await pass(t, 100);
+	assert.equal(fetch.calls, calls);
+});
+
 test('a preload tries once and never shows the line', async (t) => {
 	const fetch = server(html(502));
 	const got = track(getJob(1, fetch, page('/jobs/1')));
@@ -273,7 +337,16 @@ test('me: retries, and is null on 401', async (t) => {
 	assert.equal(fetch.calls, 2);
 });
 
-test('me: is not tied to a page, and never throws an empty message', async (t) => {
+test('me: for a preload tries once and never shows the line', async (t) => {
+	const fetch = server(html(502));
+	const got = track(me(fetch, page('/jobs/1')));
+	await pass(t, 100);
+	assert.equal(got.error.message, FAILED);
+	assert.equal(fetch.calls, 1);
+	assert.deepEqual(line, []);
+});
+
+test('me: without a page is not tied to one, and never throws an empty message', async (t) => {
 	const got = track(me(server(html(502))));
 	goTo(page('/jobs/1'));
 	await pass(t, 89);

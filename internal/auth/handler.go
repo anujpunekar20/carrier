@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/anujpunekar20/carrier/internal/middleware"
 	"github.com/gofiber/fiber/v3"
 	"golang.org/x/oauth2"
 )
@@ -66,37 +67,60 @@ func (h *Handler) Login(c fiber.Ctx) error {
 	return c.Redirect().Status(fiber.StatusFound).To(h.oauth.AuthCodeURL(state, oauth2.S256ChallengeOption(verifier)))
 }
 
+// signInFailed sends the visitor back to path on the site, which says that
+// sign-in didn't work. The cause is only logged.
+func (h *Handler) signInFailed(c fiber.Ctx, path string) error {
+	path, fragment, hasFragment := strings.Cut(path, "#")
+	if strings.Contains(path, "?") {
+		path += "&signin=failed"
+	} else {
+		path += "?signin=failed"
+	}
+	if hasFragment {
+		path += "#" + fragment
+	}
+	return c.Redirect().Status(fiber.StatusFound).To(h.appURL + path)
+}
+
 func (h *Handler) Callback(c fiber.Ctx) error {
-	bad := func(code int, msg string) error { return c.Status(code).JSON(fiber.Map{"error": msg}) }
+	h.clearCookie(c, stateCookie, "/api/v1/auth")
 
 	cv, err := url.ParseQuery(c.Cookies(stateCookie))
 	if err != nil || cv.Get("s") == "" || cv.Get("s") != c.Query("state") {
-		return bad(fiber.StatusBadRequest, "invalid oauth state")
+		log.Print("google callback: state missing, wrong or expired")
+		return h.signInFailed(c, "/")
 	}
-	h.clearCookie(c, stateCookie, "/api/v1/auth")
-	back := h.appURL + safeReturnTo(cv.Get("r"))
+	back := safeReturnTo(cv.Get("r"))
 
-	if c.Query("error") != "" {
-		return c.Redirect().Status(fiber.StatusFound).To(back)
+	switch reason := c.Query("error"); reason {
+	case "":
+	case "access_denied": // the visitor cancelled
+		return c.Redirect().Status(fiber.StatusFound).To(h.appURL + back)
+	default:
+		log.Printf("google callback: %q", reason)
+		return h.signInFailed(c, back)
 	}
 
 	claims, err := h.exchange(c.Context(), c.Query("code"), cv.Get("v"))
 	if err != nil {
 		log.Printf("google exchange: %v", err)
-		return bad(fiber.StatusBadRequest, "google sign-in failed")
+		return h.signInFailed(c, back)
 	}
 	if !claims.EmailVerified {
-		return bad(fiber.StatusForbidden, "google account email not verified")
+		log.Print("google callback: email not verified")
+		return h.signInFailed(c, back)
 	}
 
 	u, err := h.svc.UpsertGoogleUser(c.Context(), claims.Sub, claims.Email, claims.Name)
 	if err != nil {
-		return err
+		middleware.LogError(c.Context(), "sign in: save user", err)
+		return h.signInFailed(c, back)
 	}
 
 	token, err := h.svc.CreateSession(c.Context(), u.ID)
 	if err != nil {
-		return err
+		middleware.LogError(c.Context(), "sign in: create session", err)
+		return h.signInFailed(c, back)
 	}
 
 	c.Cookie(&fiber.Cookie{
@@ -108,7 +132,7 @@ func (h *Handler) Callback(c fiber.Ctx) error {
 		Secure:   h.secure(),
 		MaxAge:   int(SessionTTL.Seconds()),
 	})
-	return c.Redirect().Status(fiber.StatusFound).To(back)
+	return c.Redirect().Status(fiber.StatusFound).To(h.appURL + back)
 }
 
 func (h *Handler) Logout(c fiber.Ctx) error {

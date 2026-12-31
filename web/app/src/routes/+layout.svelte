@@ -1,21 +1,62 @@
 <script lang="ts">
 	import '../app.css';
 
-	import { page } from '$app/state';
-	import { invalidateAll } from '$app/navigation';
-	import { logout, signInHref } from '$lib/api';
+	import { onMount } from 'svelte';
+	import { navigating, page } from '$app/state';
+	import { invalidateAll, preloadCode } from '$app/navigation';
+	import { failure, goTo, logout, onWaking, signInHref, wake } from '$lib/api';
 
 	let { children, data } = $props();
+
+	let waking = $state(false);
+	let problem = $state('');
+	let signingIn = false;
+
+	// Each page's code comes from the same server, and SvelteKit doesn't retry it. Get it all while
+	// the server is awake, so that only data has to wait. A new page belongs in this list.
+	onMount(() => {
+		for (const path of ['/', '/jobs/1', '/resume']) preloadCode(path).catch(() => {});
+	});
+
+	$effect(() => onWaking((on) => (waking = on)));
+	$effect.pre(() => {
+		goTo(navigating.to?.url ?? page.url);
+		problem = ''; // it was about the page before
+	});
 
 	async function signOut() {
 		try {
 			await logout();
-		} catch {
-			// fall through: refresh auth state regardless
+		} catch (e) {
+			problem = failure(e, "Couldn't sign out. Please try again.");
+			return;
 		}
 		await invalidateAll();
 	}
+
+	// Sign-in links leave the site, so a sleeping server would show the host's error page.
+	// This runs before SvelteKit sees the click, for every sign-in link on the page.
+	async function onclickcapture(e: MouseEvent) {
+		problem = '';
+		if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+		const link = (e.target as Element).closest<HTMLAnchorElement>('a[href^="/api/v1/auth/google"]');
+		if (!link) return;
+		e.preventDefault();
+		if (signingIn) return;
+		signingIn = true;
+		const { href } = link;
+		try {
+			await wake();
+			location.href = href;
+		} catch (err) {
+			const { name, message } = err as Error;
+			if (name !== 'AbortError') problem = message;
+		}
+		signingIn = false;
+	}
 </script>
+
+<svelte:document {onclickcapture} />
 
 <div class="min-h-screen bg-gray-50">
 	<header
@@ -46,4 +87,12 @@
 	<main class="mx-auto max-w-5xl px-6 py-8 pt-20">
 		{@render children()}
 	</main>
+	<!-- always here, so that screen readers announce the text when it appears -->
+	<div role="status" class="pointer-events-none fixed inset-x-4 bottom-4 z-10">
+		{#if waking || problem}
+			<p class="mx-auto w-fit rounded-lg bg-gray-900 px-4 py-2 text-sm text-white shadow-lg">
+				{waking ? 'Carrier is waking up. This can take a minute.' : problem}
+			</p>
+		{/if}
+	</div>
 </div>

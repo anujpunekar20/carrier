@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { AppStatus, Application } from '$lib/types';
-	import { saveApplication } from '$lib/api';
+	import { failure, saveApplication } from '$lib/api';
 
 	let {
 		jobId,
@@ -13,14 +13,17 @@
 	let message = $state('');
 
 	async function handleChange() {
+		message = '';
 		try {
 			onchange(await saveApplication(jobId, { status }));
 			message = 'Saved';
-		} catch {
+		} catch (e) {
 			status = application.status;
-			message = 'Failed to save';
+			message = failure(e, 'Failed to save');
 		}
-		setTimeout(() => (message = ''), 2000);
+		setTimeout(() => {
+			if (message === 'Saved') message = ''; // an error stays until the next try
+		}, 2000);
 	}
 </script>
 

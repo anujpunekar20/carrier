@@ -49,7 +49,7 @@ func Register(app *fiber.App, dir string) {
 			c.Set(fiber.HeaderCacheControl, "no-store")
 			return fiber.ErrNotFound
 		}
-		// An API address written so that no /api route matched, such as //api.
+		// An API address written so that no /api route matched, such as //api/v1/nope.
 		if under(c, "/api/") {
 			return fiber.ErrNotFound
 		}

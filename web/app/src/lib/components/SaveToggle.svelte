@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Application, Job } from '$lib/types';
-	import { saveApplication, deleteApplication, signInHref } from '$lib/api';
+	import { saveApplication, deleteApplication, failure, signInHref } from '$lib/api';
 	import { page } from '$app/state';
 
 	let {
@@ -23,8 +23,8 @@
 			} else {
 				onchange(await saveApplication(job.id, {}));
 			}
-		} catch {
-			error = 'Failed';
+		} catch (e) {
+			error = failure(e, 'Failed');
 		}
 		busy = false;
 	}

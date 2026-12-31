@@ -2,12 +2,16 @@ package jobs
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/anujpunekar20/carrier/internal/ent"
 	"github.com/anujpunekar20/carrier/internal/ent/application"
 	"github.com/anujpunekar20/carrier/internal/ent/job"
 )
+
+// maxSearchWords bounds the query a search builds; later words are ignored.
+const maxSearchWords = 10
 
 type Service struct {
 	db *ent.Client
@@ -26,7 +30,7 @@ type ListJobsParams struct {
 	Region         string // "india", "remote" or "india_remote"
 	Status         string // "" all, "any" (has an application for this user) or a status value
 	HideSenior     bool
-	Sort           string // "fit" ranks by resume similarity; anything else is ID order
+	Sort           string // "fit" ranks by resume similarity; anything else is newest first
 	Page           int
 	Limit          int
 }
@@ -69,10 +73,13 @@ func (s *Service) ListJobs(ctx context.Context, userID int, p ListJobsParams) (*
 
 	q := s.db.Job.Query()
 
-	if p.Query != "" {
+	// Every word must appear somewhere, in any order.
+	words := strings.Fields(p.Query)
+	for _, w := range words[:min(len(words), maxSearchWords)] {
 		q = q.Where(job.Or(
-			job.TitleContainsFold(p.Query),
-			job.DescriptionContainsFold(p.Query),
+			job.TitleContainsFold(w),
+			job.CompanyContainsFold(w),
+			job.DescriptionContainsFold(w),
 		))
 	}
 	if p.Company != "" {

@@ -149,16 +149,6 @@ func TestJobService(t *testing.T) {
 		}
 	})
 
-	t.Run("ListJobs/OrderedByID", func(t *testing.T) {
-		svc, _ := setup(t)
-		for _, title := range []string{"c", "a", "b"} {
-			create(t, svc, jobs.CreateJobInput{Title: title, Company: "Acme"})
-		}
-		res, err := svc.ListJobs(t.Context(), 0, jobs.ListJobsParams{})
-		attest.Ok(t, err)
-		attest.Equal(t, titles(res.Jobs), []string{"c", "a", "b"})
-	})
-
 	t.Run("ListJobs/Filters", func(t *testing.T) {
 		svc, _ := setup(t)
 		create(t, svc, jobs.CreateJobInput{Title: "Go Engineer", Company: "Acme Corp", Location: ptr("Berlin"),
@@ -173,11 +163,11 @@ func TestJobService(t *testing.T) {
 			p    jobs.ListJobsParams
 			want []string
 		}{
-			{"q matches title or description, case-insensitive", jobs.ListJobsParams{Query: "go"}, []string{"Go Engineer", "Designer"}},
-			{"company is substring", jobs.ListJobsParams{Company: "acme"}, []string{"Go Engineer", "Rust Engineer"}},
-			{"location is substring", jobs.ListJobsParams{Location: "remote"}, []string{"Designer", "Rust Engineer"}},
+			{"q matches title or description, case-insensitive", jobs.ListJobsParams{Query: "go"}, []string{"Designer", "Go Engineer"}},
+			{"company is substring", jobs.ListJobsParams{Company: "acme"}, []string{"Rust Engineer", "Go Engineer"}},
+			{"location is substring", jobs.ListJobsParams{Location: "remote"}, []string{"Rust Engineer", "Designer"}},
 			{"employment_type is exact (not substring)", jobs.ListJobsParams{EmploymentType: "full-time"}, []string{"Go Engineer"}},
-			{"source is exact, case-insensitive", jobs.ListJobsParams{Source: "REMOTIVE"}, []string{"Go Engineer", "Rust Engineer"}},
+			{"source is exact, case-insensitive", jobs.ListJobsParams{Source: "REMOTIVE"}, []string{"Rust Engineer", "Go Engineer"}},
 			{"filters combine with AND", jobs.ListJobsParams{Company: "acme", Location: "remote"}, []string{"Rust Engineer"}},
 			{"no match", jobs.ListJobsParams{Query: "python"}, []string{}},
 		}
@@ -202,9 +192,9 @@ func TestJobService(t *testing.T) {
 		}{
 			{"india", jobs.ListJobsParams{Region: "india"}, []string{"Backend Engineer"}},
 			{"remote", jobs.ListJobsParams{Region: "remote"}, []string{"Senior Engineer"}},
-			{"india_remote", jobs.ListJobsParams{Region: "india_remote"}, []string{"Backend Engineer", "Senior Engineer"}},
-			{"unknown region ignored", jobs.ListJobsParams{Region: "mars"}, []string{"Backend Engineer", "Senior Engineer", "SF Engineer"}},
-			{"hide senior", jobs.ListJobsParams{HideSenior: true}, []string{"Backend Engineer", "SF Engineer"}},
+			{"india_remote", jobs.ListJobsParams{Region: "india_remote"}, []string{"Senior Engineer", "Backend Engineer"}},
+			{"unknown region ignored", jobs.ListJobsParams{Region: "mars"}, []string{"SF Engineer", "Senior Engineer", "Backend Engineer"}},
+			{"hide senior", jobs.ListJobsParams{HideSenior: true}, []string{"SF Engineer", "Backend Engineer"}},
 			{"combined", jobs.ListJobsParams{Region: "india_remote", HideSenior: true}, []string{"Backend Engineer"}},
 		}
 		for _, c := range cases {
@@ -297,8 +287,8 @@ func TestJobService(t *testing.T) {
 
 		res, err := svc.ListJobs(t.Context(), a.ID, jobs.ListJobsParams{})
 		attest.Ok(t, err)
-		attest.Equal(t, len(res.Jobs[0].Edges.Applications), 1)
-		attest.Equal(t, len(res.Jobs[1].Edges.Applications), 0)
+		attest.Equal(t, len(res.Jobs[0].Edges.Applications), 0)
+		attest.Equal(t, len(res.Jobs[1].Edges.Applications), 1)
 
 		res, err = svc.ListJobs(t.Context(), b.ID, jobs.ListJobsParams{})
 		attest.Ok(t, err)
@@ -327,7 +317,7 @@ func TestJobService(t *testing.T) {
 		attest.Ok(t, err)
 
 		for status, want := range map[string][]string{
-			"any": {"A", "B"}, "saved": {"A"}, "applied": {"B"}, "": {"A", "B", "C"}, "bogus": {"A", "B", "C"},
+			"any": {"B", "A"}, "saved": {"A"}, "applied": {"B"}, "": {"C", "B", "A"}, "bogus": {"C", "B", "A"},
 		} {
 			res, err := svc.ListJobs(t.Context(), a.ID, jobs.ListJobsParams{Status: status})
 			attest.Ok(t, err)
@@ -345,4 +335,122 @@ func TestJobService(t *testing.T) {
 		attest.Ok(t, client.Job.DeleteOneID(j.ID).Exec(t.Context()))
 		attest.Equal(t, client.Application.Query().CountX(t.Context()), 0)
 	})
+}
+
+// databases runs search and order cases on both: they sort missing dates and
+// escape LIKE patterns differently.
+var databases = []struct {
+	name string
+	open func(*testing.T) *ent.Client
+}{
+	{"sqlite", testutil.NewClient},
+	{"postgres", testutil.NewPostgres},
+}
+
+func day(d int) *time.Time {
+	return ptr(time.Date(2026, 1, d, 0, 0, 0, 0, time.UTC))
+}
+
+// seedDated creates jobs whose ID order differs from their date order.
+func seedDated(t *testing.T, svc *jobs.Service) []*ent.Job {
+	t.Helper()
+	seed := []struct {
+		title  string
+		posted *time.Time
+	}{
+		{"undated old", nil},
+		{"middle", day(2)},
+		{"newest", day(3)},
+		{"oldest", day(1)},
+		{"middle tie", day(2)},
+		{"undated new", nil},
+	}
+	out := make([]*ent.Job, len(seed))
+	for i, s := range seed {
+		out[i] = create(t, svc, jobs.CreateJobInput{Title: s.title, Company: "Acme", PostedOn: s.posted})
+	}
+	return out
+}
+
+var newestFirst = []string{"newest", "middle tie", "middle", "oldest", "undated new", "undated old"}
+
+func TestNewestOrder(t *testing.T) {
+	for _, d := range databases {
+		for _, sort := range []string{"", "bogus", "fit"} {
+			t.Run(d.name+"/sort="+sort, func(t *testing.T) {
+				client := d.open(t)
+				svc := jobs.NewService(client)
+				uid := newUser(t, client, "a@x.com").ID // no resume
+				seedDated(t, svc)
+
+				for _, limit := range []int{1, 4, 100} {
+					var got []string
+					for page := 1; len(got) < len(newestFirst); page++ {
+						res, err := svc.ListJobs(t.Context(), uid, jobs.ListJobsParams{Sort: sort, Page: page, Limit: limit})
+						attest.Ok(t, err)
+						attest.Equal(t, res.Sort, "")
+						attest.NotEqual(t, len(res.Jobs), 0)
+						got = append(got, titles(res.Jobs)...)
+					}
+					attest.Equal(t, got, newestFirst, attest.Sprint(limit))
+				}
+			})
+		}
+	}
+}
+
+func TestSearch(t *testing.T) {
+	tenWords := "a b c d e f g h i j"
+	cases := []struct {
+		name, q string
+		want    []string // newest first
+	}{
+		{"words apart", "react typescript", []string{"Frontend"}},
+		{"any order and case", "TypeScript REACT", []string{"Frontend"}},
+		{"across title, company and description", "globex backend kafka", []string{"Backend"}},
+		{"company name", "initech", []string{"Percent"}},
+		{"one word missing", "react kafka", []string{}},
+		{"repeated word", "react react", []string{"React only", "Frontend"}},
+		{"percent is literal", "100%", []string{"Percent"}},
+		{"underscore is literal", "node_js", []string{"Percent"}},
+		{"backslash is literal", `C:\temp`, []string{"Percent"}},
+		{"lone backslash", `\`, []string{"Percent"}},
+		{"quotes", `"quoted" o'brien`, []string{"Percent"}},
+		{"unicode spaces", "\u00a0react\u3000\ttypescript\n", []string{"Frontend"}},
+		{"blank", " \t\u00a0 ", []string{"Decoy", "Percent", "Backend", "React only", "Frontend"}},
+		{"eleventh word ignored", "react " + strings.Repeat("react ", 9) + "zzz", []string{"React only", "Frontend"}},
+		{"tenth word counts", strings.Repeat("react ", 9) + "zzz", []string{}},
+		{"ten different words", tenWords + " zzz", []string{"Decoy"}},
+		{"very long query", strings.Repeat("x", 3000), []string{}},
+	}
+	for _, d := range databases {
+		for _, c := range cases {
+			t.Run(d.name+"/"+c.name, func(t *testing.T) {
+				svc := jobs.NewService(d.open(t))
+				for _, j := range [][3]string{
+					{"Frontend", "Acme", "We use React daily. Also some TypeScript."},
+					{"React only", "Acme", "React and CSS."},
+					{"Backend", "Globex", "Go and Kafka."},
+					{"Percent", "Initech", `100% remote node_js, C:\temp, "quoted" O'Brien`},
+					{"Decoy", "Acme", "1000 nodexjs C:temp " + tenWords},
+				} {
+					create(t, svc, jobs.CreateJobInput{Title: j[0], Company: j[1], Description: ptr(j[2])})
+				}
+
+				res, err := svc.ListJobs(t.Context(), 0, jobs.ListJobsParams{Query: c.q})
+				attest.Ok(t, err)
+				attest.Equal(t, titles(res.Jobs), c.want)
+				attest.Equal(t, res.Total, len(c.want))
+			})
+		}
+		t.Run(d.name+"/no description and past the end", func(t *testing.T) {
+			svc := jobs.NewService(d.open(t))
+			create(t, svc, jobs.CreateJobInput{Title: "Go Dev", Company: "Acme"})
+
+			res, err := svc.ListJobs(t.Context(), 0, jobs.ListJobsParams{Query: "acme go", Page: 2})
+			attest.Ok(t, err)
+			attest.Equal(t, res.Total, 1)
+			attest.Equal(t, len(res.Jobs), 0)
+		})
+	}
 }

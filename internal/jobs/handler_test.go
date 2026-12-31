@@ -163,7 +163,7 @@ func TestJobHandlers(t *testing.T) {
 			attest.Equal(t, resp.StatusCode, http.StatusOK)
 			var result jobs.ListJobsResult
 			testutil.Decode(t, resp, &result)
-			attest.Equal(t, titles(result.Jobs), []string{"Engineer", "Designer"})
+			attest.Equal(t, titles(result.Jobs), []string{"Designer", "Engineer"})
 			attest.Equal(t, result.Sort, "")
 		})
 
@@ -186,8 +186,8 @@ func TestJobHandlers(t *testing.T) {
 				SetText("resume").
 				SetEmbedding(vector(1)).
 				ExecX(t.Context())
-			far := seed(t, client, "far", "Google", "NYC", "x")
 			near := seed(t, client, "near", "Apple", "SF", "x")
+			far := seed(t, client, "far", "Google", "NYC", "x")
 			embed(t, client, far, vector(0, 1))
 			embed(t, client, near, vector(1))
 

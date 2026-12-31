@@ -2,6 +2,7 @@ package jobs_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/anujpunekar20/carrier/internal/ent"
 	"github.com/anujpunekar20/carrier/internal/jobs"
@@ -46,7 +47,7 @@ type fitFixture struct {
 	far, near, unembedded, middle *ent.Job
 }
 
-// setupFit seeds jobs in an ID order that differs from their fit order.
+// setupFit seeds jobs in an order that differs from their fit order.
 func setupFit(t *testing.T) fitFixture {
 	t.Helper()
 	client := testutil.NewPostgres(t)
@@ -55,8 +56,8 @@ func setupFit(t *testing.T) fitFixture {
 		client: client,
 		uid:    userWithResume(t, client, "a@x.com", vector(1)),
 	}
-	f.far = create(t, f.svc, jobs.CreateJobInput{Title: "far", Company: "Acme"})
 	f.near = create(t, f.svc, jobs.CreateJobInput{Title: "near", Company: "Acme"})
+	f.far = create(t, f.svc, jobs.CreateJobInput{Title: "far", Company: "Acme"})
 	f.unembedded = create(t, f.svc, jobs.CreateJobInput{Title: "unembedded", Company: "Acme"})
 	f.middle = create(t, f.svc, jobs.CreateJobInput{Title: "middle", Company: "Acme"})
 	embed(t, client, f.far, vector(0, 1))
@@ -102,21 +103,28 @@ func TestFitRanking(t *testing.T) {
 		attest.Equal(t, f.pages(t, 4), []string{"near", "middle", "far", "unembedded"})
 	})
 
-	t.Run("TiesBreakOnID", func(t *testing.T) {
+	t.Run("TiesAndUnembeddedFollowNewestOrder", func(t *testing.T) {
 		f := setupFit(t)
-		first := create(t, f.svc, jobs.CreateJobInput{Title: "tie first", Company: "Acme"})
-		second := create(t, f.svc, jobs.CreateJobInput{Title: "tie second", Company: "Acme"})
-		create(t, f.svc, jobs.CreateJobInput{Title: "unembedded too", Company: "Acme"})
-		// Higher ID first, so insertion order can't give the right answer.
-		embed(t, f.client, second, vector(1, 0.5))
-		embed(t, f.client, first, vector(1, 0.5))
+		job := func(title string, posted *time.Time) *ent.Job {
+			return create(t, f.svc, jobs.CreateJobInput{Title: title, Company: "Acme", PostedOn: posted})
+		}
+		// Dates disagree with ID order, so ID alone can't give the right answer.
+		newer := job("tie newer", day(2))
+		older := job("tie older", day(1))
+		undated := job("tie undated", nil)
+		job("unembedded newer", day(2))
+		job("unembedded older", day(1))
+		for _, j := range []*ent.Job{undated, older, newer} {
+			embed(t, f.client, j, vector(1, 0.5))
+		}
 
-		attest.Equal(t, f.pages(t, 7), []string{
-			"near", "tie first", "tie second", "middle", "far", "unembedded", "unembedded too",
+		attest.Equal(t, f.pages(t, 9), []string{
+			"near", "tie newer", "tie older", "tie undated", "middle", "far",
+			"unembedded newer", "unembedded older", "unembedded",
 		})
 	})
 
-	// Every filter keeps far and near, which fit ranks against ID order.
+	// Every filter keeps far and near, which fit ranks against the default order.
 	filtered := func(t *testing.T, f fitFixture, p jobs.ListJobsParams) {
 		t.Helper()
 		result := f.list(t, f.uid, p)

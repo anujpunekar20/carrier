@@ -1,37 +1,41 @@
 <script lang="ts">
 	import type { AppStatus, Application } from '$lib/types';
-	import { failure, saveApplication } from '$lib/api';
+	import { failure } from '$lib/api';
+	import { reveal } from '$lib/reveal';
 
 	let {
-		jobId,
 		application,
-		onchange
-	}: { jobId: number; application: Application; onchange: (a: Application) => void } = $props();
+		save
+	}: { application: Application; save: (part: { status: AppStatus }) => Promise<void> } = $props();
 
-	// svelte-ignore state_referenced_locally
-	let status = $state<AppStatus>(application.status);
+	let chosen = $state<AppStatus>(); // until the last change has its answer
 	let message = $state('');
+	let changes = 0;
 
-	async function handleChange() {
+	async function handleChange(e: Event & { currentTarget: HTMLSelectElement }) {
+		const change = ++changes;
+		const status = (chosen = e.currentTarget.value as AppStatus);
 		message = '';
+		let result = 'Saved';
 		try {
-			onchange(await saveApplication(jobId, { status }));
-			message = 'Saved';
+			await save({ status });
 		} catch (e) {
-			status = application.status;
-			message = failure(e, 'Failed to save');
+			result = failure(e, 'Failed to save');
 		}
+		if (change !== changes) return; // the visitor has chosen again
+		chosen = undefined;
+		message = result;
 		setTimeout(() => {
 			if (message === 'Saved') message = ''; // an error stays until the next try
 		}, 2000);
 	}
 </script>
 
-<div class="flex items-center gap-3">
+<div class="flex flex-wrap items-center gap-3">
 	<label for="status" class="text-sm font-medium text-gray-700">Status</label>
 	<select
 		id="status"
-		bind:value={status}
+		value={chosen ?? application.status}
 		onchange={handleChange}
 		class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm focus:border-blue-500 focus:outline-none"
 	>
@@ -42,6 +46,11 @@
 		<option value="rejected">Rejected</option>
 	</select>
 	{#if message}
-		<span class="text-xs text-gray-500">{message}</span>
+		{@const failed = message !== 'Saved'}
+		<span
+			{@attach failed && reveal}
+			role={failed ? 'alert' : undefined}
+			class="text-xs text-gray-500">{message}</span
+		>
 	{/if}
 </div>

@@ -4,7 +4,7 @@
 	let { job }: { job: Job } = $props();
 </script>
 
-<div>
+<div class="wrap-anywhere">
 	<h1 class="text-2xl font-bold text-gray-900">{job.title}</h1>
 	<p class="mt-1 text-lg text-gray-600">{job.company}</p>
 
@@ -13,13 +13,4 @@
 		{#if job.employment_type}<span class="capitalize">{job.employment_type}</span>{/if}
 		{#if job.salary}<span>{job.salary}</span>{/if}
 	</div>
-
-	<a
-		href={job.url}
-		target="_blank"
-		rel="noopener noreferrer"
-		class="mt-3 inline-block text-sm font-medium text-blue-600 hover:underline"
-	>
-		View original posting ↗
-	</a>
 </div>

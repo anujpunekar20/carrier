@@ -2,6 +2,7 @@ import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
+	deleteApplication,
 	deleteResume,
 	failure,
 	getJob,
@@ -437,4 +438,78 @@ test('a slow write is left alone', async (t) => {
 	answer(job());
 	await settle();
 	assert.deepEqual(got.value, { id: 1 });
+});
+
+/** A server whose answers the test sends. Calls read like 'PUT 1 offer'. */
+function slowServer(t) {
+	const calls = [];
+	const answers = [];
+	t.mock.method(globalThis, 'fetch', (url, { method, body }) => {
+		const { status = '' } = JSON.parse(body ?? '{}');
+		calls.push(`${method} ${url.match(/jobs\/(\d+)/)[1]} ${status}`.trim());
+		return new Promise((resolve) => answers.push((res = job()) => resolve(res)));
+	});
+	return { calls, answers };
+}
+
+test('changes to one job go one at a time, in order', async (t) => {
+	const { calls, answers } = slowServer(t);
+	const first = track(saveApplication(1, { status: 'applied' }));
+	assert.deepEqual(calls, ['PUT 1 applied'], 'the first is sent at once');
+	const second = track(deleteApplication(1));
+	const third = track(saveApplication(1, { status: 'offer' }));
+	await settle();
+	assert.equal(calls.length, 1);
+	answers[0]();
+	await settle();
+	assert.deepEqual([first.done, second.done, third.done], [true, false, false]);
+	assert.deepEqual(calls.slice(1), ['DELETE 1']);
+	answers[1](new Response(null, { status: 204 }));
+	await settle();
+	assert.deepEqual(calls.slice(2), ['PUT 1 offer']);
+	answers[2]();
+	await settle();
+	assert.deepEqual(third.value, { id: 1 });
+});
+
+test('changes to different jobs do not wait for each other', async (t) => {
+	const { calls, answers } = slowServer(t);
+	const one = track(saveApplication(1, { status: 'offer' }));
+	const two = track(saveApplication(2, { status: 'applied' }));
+	assert.deepEqual(calls, ['PUT 1 offer', 'PUT 2 applied']);
+	answers[1]();
+	await settle();
+	assert.deepEqual([one.done, two.done], [false, true]);
+	answers[0](); // or the next test would wait for it
+	await settle();
+});
+
+test('a change that fails keeps its own error, and the next is sent', async (t) => {
+	const { calls, answers } = slowServer(t);
+	const first = track(saveApplication(1, { status: 'applied' }));
+	const second = track(saveApplication(1, { status: 'interview' }));
+	const third = track(saveApplication(1, { status: 'offer' }));
+	answers[0]();
+	await settle();
+	answers[1](json(404, { error: 'job not found' })());
+	await settle();
+	answers[2]();
+	await settle();
+	assert.deepEqual([first.error, third.error], [undefined, undefined]);
+	assert.deepEqual([second.error.status, second.error.message], [404, 'job not found']);
+	assert.deepEqual(calls, ['PUT 1 applied', 'PUT 1 interview', 'PUT 1 offer'], 'no retries');
+});
+
+test('nothing waits for changes that are done', async (t) => {
+	const { calls, answers } = slowServer(t);
+	for (const answer of [job(), json(500, { error: 'x' })()]) {
+		const got = track(saveApplication(1, {}));
+		answers.pop()(answer);
+		await settle();
+		assert.equal(got.done, true);
+		calls.length = 0;
+	}
+	saveApplication(1, {});
+	assert.equal(calls.length, 1, 'sent at once, so nothing was left over');
+	answers.pop()();
 });

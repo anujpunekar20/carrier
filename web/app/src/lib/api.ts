@@ -157,6 +157,26 @@ async function write<T>(path: string, init: RequestInit): Promise<T> {
 	}
 }
 
+const changing = new Map<number, Promise<void>>(); // by job, until its last change has an answer
+
+/**
+ * One change at a time for each job, whichever page it comes from. Sent together, an older one could
+ * reach the server last and overwrite a newer one.
+ */
+function inOrder<T>(job: number, send: () => Promise<T>): Promise<T> {
+	const before = changing.get(job);
+	const sent = before ? before.then(send) : send();
+	const done = sent.then(
+		() => {},
+		() => {}
+	);
+	changing.set(job, done);
+	done.then(() => {
+		if (changing.get(job) === done) changing.delete(job);
+	});
+	return sent;
+}
+
 /** What to tell the visitor: fallback, unless the error says more. */
 export function failure(e: unknown, fallback: string): string {
 	const { status, message } = e as RequestError;
@@ -186,15 +206,17 @@ export function saveApplication(
 	id: number,
 	body: { status?: AppStatus; notes?: string }
 ): Promise<Application> {
-	return write<Application>(`/jobs/${id}/application`, {
-		method: 'PUT',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify(body)
-	});
+	return inOrder(id, () =>
+		write<Application>(`/jobs/${id}/application`, {
+			method: 'PUT',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify(body)
+		})
+	);
 }
 
 export function deleteApplication(id: number): Promise<void> {
-	return write<void>(`/jobs/${id}/application`, { method: 'DELETE' });
+	return inOrder(id, () => write<void>(`/jobs/${id}/application`, { method: 'DELETE' }));
 }
 
 const nullIf = (status: number) => (e: RequestError) => {

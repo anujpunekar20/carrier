@@ -139,7 +139,7 @@
 	<div
 		bind:this={bar}
 		role="status"
-		class="pointer-events-none fixed inset-x-4 bottom-4 z-10 in-has-[#line]:bottom-20"
+		class="pointer-events-none fixed inset-x-4 bottom-[calc(var(--bottom)+1rem)] z-10 in-has-[#line]:bottom-[calc(var(--bottom)+5rem)]"
 	>
 		{#if removed.length && (data.user || data.userError)}
 			<UndoBar {removed} onundone={onUndone} onclose={() => setRemoved([])} />

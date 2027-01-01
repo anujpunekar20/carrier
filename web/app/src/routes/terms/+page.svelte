@@ -10,7 +10,8 @@
 	<p>
 		Jobs come from other sites and belong to them or to the employers. Each one names its source and
 		links to the original. We don't check listings, and they can be wrong, out of date or already
-		filled. Always read the original before you apply, and never pay anyone to apply for a job.
+		filled. Always read the original before you apply, and never pay anyone to apply for a job. Some
+		listings come from <a href="https://www.arbeitnow.com">Arbeitnow.com</a>.
 	</p>
 	<p>Carrier isn't part of, or endorsed by, any of the sites or employers listed.</p>
 	<h2>Your account</h2>

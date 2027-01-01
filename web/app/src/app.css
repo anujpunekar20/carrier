@@ -55,6 +55,26 @@ html:has(.job-actions) {
 	}
 }
 
+/* The privacy and terms pages. */
+.legal {
+	@apply mx-auto flex w-full max-w-prose flex-col gap-3 leading-relaxed text-gray-700 wrap-anywhere;
+}
+.legal h1 {
+	@apply text-2xl font-bold text-gray-900;
+}
+.legal h2 {
+	@apply mt-3 text-lg font-semibold text-gray-900;
+}
+.legal ul {
+	@apply list-disc space-y-1 pl-5;
+}
+.legal a {
+	@apply text-blue-600 underline;
+}
+.legal :is(th, td) {
+	@apply border-b border-gray-200 py-2 pr-3 text-left align-top wrap-break-word;
+}
+
 /* Scraped job descriptions: minimal prose styling (Tailwind preflight resets lists/headings). */
 .job-description {
 	@apply space-y-3 leading-relaxed wrap-anywhere;

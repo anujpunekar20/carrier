@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Job } from '$lib/types';
+	import SourceLink from './SourceLink.svelte';
 
 	let { job }: { job: Job } = $props();
 
@@ -16,7 +17,7 @@
 <dl class="flex flex-wrap gap-x-6 gap-y-2 text-sm text-gray-500">
 	<div>
 		<dt class="inline font-medium text-gray-700">Source:</dt>
-		<dd class="inline">{job.source}</dd>
+		<dd class="inline"><SourceLink {job} /></dd>
 	</div>
 	{#if job.posted_on}
 		<div>

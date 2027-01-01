@@ -52,12 +52,10 @@ func main() {
 	runner := scraper.NewRunner(
 		svc,
 		sites.DefaultWeWorkRemotely(),
-		sites.DefaultHackerNews(),
 		sites.DefaultRemotive(),
 		sites.DefaultJobicy(),
 		sites.DefaultHimalayas(),
 		sites.DefaultArbeitnow(),
-		sites.DefaultWorkingNomads(),
 		sites.DefaultGreenhouse(),
 		sites.DefaultLever(),
 		sites.DefaultAshby(),

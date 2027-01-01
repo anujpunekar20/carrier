@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { applyLabel } from './apply.ts';
+import { applyLabel, sourceName } from './apply.ts';
 
 const label = (source) => applyLabel(source).join(' ');
 
@@ -23,5 +23,5 @@ test('every source in the filter has a name', () => {
 	const filter = readFileSync(new URL('./components/FilterBar.svelte', import.meta.url), 'utf8');
 	const sources = filter.match(/const sources = \[([^\]]+)\]/)[1].match(/\w+/g);
 	assert.ok(sources.length);
-	for (const s of sources) assert.notEqual(label(s), 'View job posting', s);
+	for (const s of sources) assert.notEqual(sourceName(s), s, s);
 });

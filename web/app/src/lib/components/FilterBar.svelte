@@ -1,18 +1,17 @@
 <script lang="ts">
 	import { afterNavigate, beforeNavigate } from '$app/navigation';
 	import { page } from '$app/state';
+	import { sourceName } from '$lib/apply';
 
 	// Keep in sync with the scrapers registered in cmd/scraper/main.go.
 	const sources = [
 		'greenhouse',
 		'lever',
 		'ashby',
-		'hackernews',
 		'remotive',
 		'jobicy',
 		'himalayas',
 		'arbeitnow',
-		'workingnomads',
 		'weworkremotely'
 	];
 
@@ -89,7 +88,7 @@
 	<select bind:value={f.source} onchange={emit} aria-label="Source" class={field}>
 		<option value="">All sources</option>
 		{#each sources as s (s)}
-			<option value={s}>{s}</option>
+			<option value={s}>{sourceName(s)}</option>
 		{/each}
 	</select>
 	<!-- status or sort: in use, though the sign-in check has failed since -->

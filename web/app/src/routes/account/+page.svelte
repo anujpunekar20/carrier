@@ -115,6 +115,10 @@
 					<button bind:this={opener} onclick={ask} class={danger}>Delete my account</button>
 				{/if}
 			</div>
+
+			<p class="text-gray-600">
+				Read the <a href="/privacy" class="text-blue-600 underline">privacy page</a>.
+			</p>
 		</div>
 	{/if}
 </div>

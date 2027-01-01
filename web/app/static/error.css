@@ -1,0 +1,17 @@
+/* The page in src/error.html. A file, because the site's policy blocks styles inside a page. */
+body {
+	margin: 0;
+	padding: 5rem 1.5rem;
+	background: #f9fafb;
+	color: #111827;
+	font-family: system-ui, sans-serif;
+	text-align: center;
+}
+h1 {
+	font-size: 1.125rem;
+	font-weight: 500;
+}
+a {
+	margin: 0 0.5rem;
+	color: #2563eb;
+}

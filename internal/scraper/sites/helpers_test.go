@@ -49,6 +49,47 @@ func TestCleanDescription(t *testing.T) {
 			wantText: "Line <one\n\nPara two\nsame para",
 			wantHTML: "<p>Line &lt;one</p><p>Para two<br>same para</p>",
 		},
+		{
+			name:     "images are dropped, the text around them stays apart",
+			raw:      `<p>Join<img src="https://x.com/a.png">us<IMG SRC=//x.com/b.png alt=x />now</p>`,
+			wantText: "Join us now",
+			wantHTML: "<p>Join us now</p>",
+		},
+		{
+			name:     "image with > in an attribute",
+			raw:      `<p>Pay <img alt="5 > 3 <b>" title='a>b' src="https://x.com/a.png?q=>"> is good</p>`,
+			wantText: "Pay is good",
+			wantHTML: "<p>Pay   is good</p>",
+		},
+		{
+			name:     "link around an image goes too, unless it has text",
+			raw:      `<p>Hi<a href="https://x.com"> <img src="a.png"></a></p><a href="https://x.com"><img src="a.png">Our site</a>`,
+			wantText: "Hi\n\nOur site",
+			wantHTML: `<p>Hi </p><a href="https://x.com" rel="nofollow noopener" target="_blank"> Our site</a>`,
+		},
+		{
+			name:     "picture",
+			raw:      `<picture><source srcset="https://x.com/a.webp"><img src="https://x.com/a.png"></picture><p>Hi</p>`,
+			wantText: "Hi",
+			wantHTML: "<p>Hi</p>",
+		},
+		{
+			name:     "plain text around an image isn't shown as markup",
+			raw:      `Join us <img src="https://x.com/a.png"> now`,
+			wantText: "Join us now",
+			wantHTML: "Join us   now",
+		},
+		{
+			name:     "text about an image tag stays",
+			raw:      `<p>Write &lt;img src="a.png"&gt; by hand</p>`,
+			wantText: `Write <img src="a.png"> by hand`,
+			wantHTML: `<p>Write &lt;img src=&#34;a.png&#34;&gt; by hand</p>`,
+		},
+		{
+			name:     "only an image",
+			raw:      `<img src="https://x.com/a.png">`,
+			wantText: "", wantHTML: "",
+		},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

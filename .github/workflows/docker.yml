@@ -9,6 +9,18 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    services:
+      db:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_PASSWORD: password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
@@ -16,3 +28,40 @@ jobs:
         with:
           context: .
           push: false
+          load: true
+          tags: carrier:ci
+      - name: Start the image
+        run: |
+          docker run -d --name app --network host \
+            -e DB_HOST=127.0.0.1 \
+            -e DB_PORT=5432 \
+            -e DB_USER=postgres \
+            -e DB_PASSWORD=password \
+            -e DB_NAME=postgres \
+            -e DB_SSLMODE=disable \
+            -e GOOGLE_CLIENT_ID=made-up \
+            -e GOOGLE_CLIENT_SECRET=made-up \
+            -e APP_URL=http://localhost:3000 \
+            carrier:ci
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://localhost:3000/healthz
+      - name: Check the website and API
+        run: |
+          # get <path>: prints "<status> <content type>", body in /tmp/body
+          get() { curl -sS -o /tmp/body -w '%{http_code} %{content_type}' "http://localhost:3000$1"; }
+
+          [[ $(get /jobs/1) == "200 text/html"* ]]
+          grep -q /_app/immutable/ /tmp/body
+
+          [[ $(get /api/v1/nope) == "404 application/json"* ]]
+
+          [[ $(get /api/v1/jobs/list) == "200 application/json"* ]]
+
+          # Alpine has no MIME table, and a browser won't run the PDF worker without this type.
+          worker=$(docker exec app find /web -name '*.mjs' | head -n 1)
+          [[ $(get "${worker#/web}") == "200 text/javascript"* ]]
+
+          [[ $(docker exec app id -u) == 65534 ]]
+          docker exec app test -x /scraper
+      - name: Show the app's log
+        if: failure()
+        run: docker logs app

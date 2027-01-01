@@ -40,6 +40,12 @@ jobs:
         working-directory: web/app
       - run: npm run lint
         working-directory: web/app
+      - run: npm run check
+        working-directory: web/app
+      - run: npm run build
+        working-directory: web/app
+      # Skips without a build, so it runs here rather than only in the test job.
+      - run: go test ./cmd/api -run TestNewApp/RealBuild
 
   test:
     runs-on: ubuntu-latest

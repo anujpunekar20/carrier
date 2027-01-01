@@ -7,14 +7,8 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/anujpunekar20/carrier/internal/auth"
 	"github.com/anujpunekar20/carrier/internal/config"
 	"github.com/anujpunekar20/carrier/internal/database"
-	"github.com/anujpunekar20/carrier/internal/jobs"
-	"github.com/anujpunekar20/carrier/internal/middleware"
-	"github.com/anujpunekar20/carrier/internal/resume"
-	"github.com/anujpunekar20/carrier/internal/voyage"
-	"github.com/gofiber/fiber/v3"
 )
 
 func main() {
@@ -36,28 +30,7 @@ func main() {
 		log.Fatalf("failed to run migrations: %v", err)
 	}
 
-	svc := jobs.NewService(client)
-	handler := jobs.NewHandler(svc)
-
-	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
-
-	authSvc := auth.NewService(client)
-	oauthCfg, exchange := auth.NewGoogle(
-		cfg.GoogleClientID,
-		cfg.GoogleClientSecret,
-		cfg.AppURL+"/api/v1/auth/google/callback",
-	)
-
-	middleware.Register(app, cfg.AppURL)
-	app.Use(auth.Session(authSvc))
-
-	api := app.Group("/api/v1")
-	jobs.RegisterRoutes(api, handler)
-	auth.RegisterRoutes(api, auth.NewHandler(authSvc, oauthCfg, exchange, cfg.AppURL))
-
-	// Without a key the API still runs; saving a resume answers 503.
-	resumeSvc := resume.NewService(client, voyage.New(cfg.VoyageAPIKey).Embed)
-	resume.RegisterRoutes(api, resume.NewHandler(resumeSvc))
+	app := newApp(*cfg, client)
 
 	go func() {
 		if err := app.Listen(":" + cfg.Port); err != nil {

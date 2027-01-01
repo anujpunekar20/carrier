@@ -112,6 +112,11 @@
 	<h1 class="text-2xl font-bold text-gray-900">Resume</h1>
 
 	{#if !data.user}
+		<p class="max-w-prose text-gray-700">
+			Add your resume to sort jobs by how well they match it. Your browser reads the PDF and removes
+			the emails, phone numbers and links it finds, and you check the text before anything is saved.
+			The saved text is stored in Carrier and sent to Voyage AI to match jobs.
+		</p>
 		<div>
 			<a
 				href={signInHref(page.url)}

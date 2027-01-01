@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/base64"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -163,6 +165,16 @@ func TestNewApp(t *testing.T) {
 		// The loading page would wait for any stylesheet but its own.
 		attest.Equal(t, strings.Count(html, "stylesheet"), 1, attest.Sprintf("more than loading.css in %s", html))
 		attest.True(t, strings.Contains(html, `.css" rel="preload" as="style">`), attest.Sprintf("no app styles in %s", html))
+		// Without the hash of its inline script in the policy, the app wouldn't start.
+		policy := regexp.MustCompile(`<meta http-equiv="content-security-policy" content="([^"]+)">`).FindStringSubmatch(html)
+		attest.Equal(t, len(policy), 2, attest.Sprintf("no policy in %s", html))
+		scripts := regexp.MustCompile(`(?s)<script>(.*?)</script>`).FindAllStringSubmatch(html, -1)
+		attest.Equal(t, len(scripts), 1)
+		sum := sha256.Sum256([]byte(scripts[0][1]))
+		hash := "'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'"
+		attest.True(t, strings.Contains(policy[1], "script-src 'self' "+hash+";"), attest.Sprintf("no %s in %s", hash, policy[1]))
+		// Jobs stored before images were dropped may still hold some.
+		attest.True(t, strings.Contains(policy[1], "img-src 'self' data:;"), attest.Sprint(policy[1]))
 		workers, err := filepath.Glob(filepath.Join(dir, "_app", "immutable", "*", "*.mjs"))
 		attest.Ok(t, err)
 		attest.True(t, len(workers) > 0, attest.Sprintf("no .mjs worker in the build"))

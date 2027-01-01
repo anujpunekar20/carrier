@@ -59,7 +59,10 @@ var (
 	spaceRun   = regexp.MustCompile(`[ \t\r\f\v]+`)
 	newlineRun = regexp.MustCompile(`\n{3,}`)
 	// looksHTML spots real markup, so plain text like "<5 years" isn't parsed as a tag.
-	looksHTML = regexp.MustCompile(`(?i)</?(p|br|div|span|ul|ol|li|h[1-6]|strong|b|em|i|a|table|tr|td)\b[^>]*>`)
+	looksHTML = regexp.MustCompile(`(?i)</?(p|br|div|span|ul|ol|li|h[1-6]|strong|b|em|i|a|img|table|tr|td)\b[^>]*>`)
+	// image matches an image, with the link around it if that holds nothing else.
+	// Only for the sanitizer's output, where a > inside an attribute is escaped.
+	image = regexp.MustCompile(`<a [^>]*>\s*(<img [^>]*>\s*)+</a>|<img [^>]*>`)
 )
 
 // cleanDescription turns a raw job description (HTML or plain text) into
@@ -80,7 +83,8 @@ func cleanDescription(raw string) (text, safeHTML string) {
 		return text, strings.Join(paras, "")
 	}
 
-	safeHTML = strings.TrimSpace(sanitizer.Sanitize(raw))
+	// Images would tell other sites who reads what. UGCPolicy can't be told to drop them.
+	safeHTML = strings.TrimSpace(image.ReplaceAllString(sanitizer.Sanitize(raw), " "))
 	root, err := html.Parse(strings.NewReader(safeHTML))
 	if err != nil {
 		return tidyText(raw), safeHTML

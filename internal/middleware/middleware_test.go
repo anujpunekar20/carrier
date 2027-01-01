@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/anujpunekar20/carrier/internal/middleware"
+	"github.com/anujpunekar20/carrier/internal/testutil"
 	"github.com/gofiber/fiber/v3"
 	"github.com/lib/pq"
 	"go.akshayshah.org/attest"
@@ -182,6 +183,42 @@ func TestRecoverMiddleware(t *testing.T) {
 	attest.Ok(t, err)
 	defer resp.Body.Close() //nolint:errcheck
 	attest.Equal(t, resp.StatusCode, http.StatusInternalServerError)
+}
+
+func TestSecurityHeaders(t *testing.T) {
+	get := func(t *testing.T, appURL, path string) http.Header {
+		t.Helper()
+		app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
+		middleware.Register(app, appURL)
+		app.Get("/ok", func(c fiber.Ctx) error { return c.SendString("ok") })
+		app.Get("/error", func(fiber.Ctx) error { return errors.New("something went wrong") })
+		app.Get("/panic", func(fiber.Ctx) error { panic("unexpected panic") })
+		app.Get("/unchanged", func(c fiber.Ctx) error { // as the website answers for a file
+			c.RequestCtx().NotModified()
+			return nil
+		})
+		resp := testutil.Do(t, app, http.MethodGet, path, nil)
+		for name, want := range map[string]string{
+			"X-Content-Type-Options":  "nosniff",
+			"X-Frame-Options":         "DENY",
+			"Referrer-Policy":         "strict-origin-when-cross-origin",
+			"Content-Security-Policy": "frame-ancestors 'none'",
+		} {
+			attest.Equal(t, resp.Header.Values(name), []string{want}, attest.Sprint(name))
+		}
+		return resp.Header
+	}
+
+	for _, path := range []string{"/ok", "/error", "/panic", "/unchanged", "/missing"} {
+		t.Run(path[1:], func(t *testing.T) {
+			header := get(t, "https://app.test", path)
+			attest.Equal(t, header.Get("Strict-Transport-Security"), "max-age=31536000")
+		})
+	}
+	t.Run("PlainHTTP", func(t *testing.T) {
+		header := get(t, "http://localhost:5173", "/ok")
+		attest.Equal(t, header.Values("Strict-Transport-Security"), nil)
+	})
 }
 
 func TestCORSMiddleware(t *testing.T) {

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/gofiber/fiber/v3"
@@ -80,8 +81,28 @@ func ValidText(c fiber.Ctx) error {
 	return c.Next()
 }
 
-// Register attaches global middleware to app in order: recover → logger → cors.
+// securityHeaders sets them last, because answering 304 for a file clears the
+// headers set before. hsts tells browsers to always use HTTPS for this address.
+func securityHeaders(hsts bool) fiber.Handler {
+	return func(c fiber.Ctx) error {
+		err := c.Next()
+		c.Set(fiber.HeaderXContentTypeOptions, "nosniff")
+		c.Set(fiber.HeaderXFrameOptions, "DENY")
+		c.Set(fiber.HeaderReferrerPolicy, "strict-origin-when-cross-origin")
+		// The page itself holds the rest of the policy (web/app/vite.config.ts). Browsers
+		// apply both, so a rule for scripts here would block the page's own.
+		c.Set(fiber.HeaderContentSecurityPolicy, "frame-ancestors 'none'")
+		if hsts {
+			c.Set(fiber.HeaderStrictTransportSecurity, "max-age=31536000")
+		}
+		return err
+	}
+}
+
+// Register attaches global middleware to app in order: security headers →
+// recover → logger → cors. The headers come first so that a panic has them too.
 func Register(app *fiber.App, appURL string) {
+	app.Use(securityHeaders(strings.HasPrefix(appURL, "https://")))
 	app.Use(recover.New())
 	app.Use(logger.New())
 	app.Use(cors.New(cors.Config{AllowOrigins: []string{appURL}, AllowCredentials: true}))

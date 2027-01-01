@@ -102,7 +102,7 @@
 			<option value="rejected">Rejected</option>
 		</select>
 		<select bind:value={f.sort} onchange={emit} aria-label="Sort" class={field}>
-			<option value="">Default order</option>
+			<option value="">Newest</option>
 			<option value="fit">Best fit</option>
 		</select>
 	{/if}

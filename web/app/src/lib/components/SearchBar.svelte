@@ -23,7 +23,7 @@
 	<input
 		type="search"
 		bind:value={input}
-		placeholder="Search jobs…"
+		placeholder="Search title, skill or company"
 		class="w-full rounded-lg border border-gray-300 px-4 py-2 text-sm focus:border-blue-500 focus:outline-none"
 	/>
 	<button

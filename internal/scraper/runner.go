@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"slices"
+	"strconv"
 	"time"
 
 	"github.com/anujpunekar20/carrier/internal/jobs"
@@ -35,18 +37,16 @@ func (r *Runner) RunAll(ctx context.Context) error {
 		if ctx.Err() != nil {
 			break
 		}
-		res := r.run(ctx, s)
-		if res.sourceFailed {
+		saved, sourceOK := r.run(ctx, s)
+		if !sourceOK {
 			sourcesFailed++
 		}
-		total.dbFailed = total.dbFailed || res.dbFailed
-		total.saved += res.saved
-		total.failed += res.failed
+		total.add(saved)
 	}
 	switch {
 	case ctx.Err() != nil:
 		return errors.New("the run was cut off")
-	case total.dbFailed, total.failed > 0 && total.saved == 0:
+	case total.dbFailed, total.failed > 0 && total.created+total.updated == 0:
 		return errors.New("the database failed")
 	case sourcesFailed > 0 && sourcesFailed == len(r.scrapers):
 		return errors.New("every source failed")
@@ -54,35 +54,42 @@ func (r *Runner) RunAll(ctx context.Context) error {
 	return nil
 }
 
-// result is what one source's run came to.
+// batchSize is how many jobs one statement saves: the database can be far away.
+const batchSize = 100
+
+// result is what saving jobs came to.
 type result struct {
-	sourceFailed bool
-	dbFailed     bool
-	saved        int
-	failed       int
+	created  int
+	updated  int // existing URL: scraped fields refreshed, status/notes untouched
+	failed   int
+	dbFailed bool
 }
 
-func (r *Runner) run(ctx context.Context, s Scraper) result {
+func (r *result) add(other result) {
+	r.created += other.created
+	r.updated += other.updated
+	r.failed += other.failed
+	r.dbFailed = r.dbFailed || other.dbFailed
+}
+
+func (r *Runner) run(ctx context.Context, s Scraper) (saved result, sourceOK bool) {
 	scraped, scrapeErr := s.Scrape(ctx)
 	if scrapeErr != nil {
 		log.Printf("[scraper] %s: scrape error: %v", s.Name(), scrapeErr)
 	}
 
 	// An error with jobs is a partial failure, such as one company's page.
-	sourceFailed, dbFailed := scrapeErr != nil && len(scraped) == 0, false
+	sourceOK = scrapeErr == nil || len(scraped) > 0
 
 	now := time.Now()
-	created, updated, failed, skipped := 0, 0, 0, 0
-
+	skipped := 0
+	inputs := make([]jobs.CreateJobInput, 0, len(scraped))
 	for _, j := range scraped {
-		if ctx.Err() != nil {
-			break
-		}
 		if !IsTechRole(j.Title) {
 			skipped++
 			continue
 		}
-		isNew, err := r.svc.UpsertScrapedJob(ctx, jobs.CreateJobInput{
+		inputs = append(inputs, jobs.CreateJobInput{
 			Title:           j.Title,
 			Company:         j.Company,
 			URL:             j.URL,
@@ -97,40 +104,52 @@ func (r *Runner) run(ctx context.Context, s Scraper) result {
 			Region:          Region(j.Location),
 			Senior:          IsSenior(j.Title),
 		})
-		switch {
-		case err != nil:
-			failed++
-			dbFailed = dbFailed || !refusedRow(err)
-			middleware.LogError(ctx, fmt.Sprintf("[scraper] %s: save %q", s.Name(), j.URL), err)
-		case isNew:
-			created++
-		default:
-			updated++ // existing URL: scraped fields refreshed, status/notes untouched
+	}
+	for batch := range slices.Chunk(inputs, batchSize) {
+		if ctx.Err() != nil {
+			break
 		}
+		saved.add(r.save(ctx, s.Name(), batch))
 	}
 
 	// Prune only after a clean run: a partial failure would wipe jobs that are still listed.
 	pruned := 0
 	switch {
 	case scrapeErr != nil || ctx.Err() != nil:
-	case failed > 0:
-		log.Printf("[scraper] %s: prune skipped: %d not saved", s.Name(), failed)
+	case saved.failed > 0:
+		log.Printf("[scraper] %s: prune skipped: %d not saved", s.Name(), saved.failed)
 	default:
 		var err error
 		if pruned, err = r.svc.DeleteStale(ctx, s.Name(), now); err != nil {
-			dbFailed = true
+			saved.dbFailed = true
 			middleware.LogError(ctx, fmt.Sprintf("[scraper] %s: prune", s.Name()), err)
 		}
 	}
 
 	log.Printf("[scraper] %s: created=%d updated=%d failed=%d skipped=%d pruned=%d",
-		s.Name(), created, updated, failed, skipped, pruned)
-	return result{
-		sourceFailed: sourceFailed,
-		dbFailed:     dbFailed,
-		saved:        created + updated,
-		failed:       failed,
+		s.Name(), saved.created, saved.updated, saved.failed, skipped, pruned)
+	return saved, sourceOK
+}
+
+// save saves a batch in one statement. If Postgres refuses it, each half is saved on
+// its own, and so on down to the jobs that it refuses. Any other error ends it.
+func (r *Runner) save(ctx context.Context, source string, batch []jobs.CreateJobInput) result {
+	created, err := r.svc.UpsertScrapedJobs(ctx, batch)
+	if err == nil {
+		return result{created: created, updated: len(batch) - created}
 	}
+	if refusedRow(err) && len(batch) > 1 {
+		half := len(batch) / 2
+		res := r.save(ctx, source, batch[:half])
+		res.add(r.save(ctx, source, batch[half:]))
+		return res
+	}
+	what := fmt.Sprintf("%d jobs", len(batch))
+	if len(batch) == 1 {
+		what = strconv.Quote(batch[0].URL)
+	}
+	middleware.LogError(ctx, fmt.Sprintf("[scraper] %s: save %s", source, what), err)
+	return result{failed: len(batch), dbFailed: !refusedRow(err)}
 }
 
 // refusedRow reports whether Postgres refused one job's data, which says nothing

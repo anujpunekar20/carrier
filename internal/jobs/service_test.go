@@ -11,6 +11,7 @@ import (
 
 	"github.com/anujpunekar20/carrier/internal/ent"
 	"github.com/anujpunekar20/carrier/internal/ent/application"
+	"github.com/anujpunekar20/carrier/internal/ent/job"
 	"github.com/anujpunekar20/carrier/internal/jobs"
 	"github.com/anujpunekar20/carrier/internal/testutil"
 	"go.akshayshah.org/attest"
@@ -56,6 +57,70 @@ func titles(jobs []*ent.Job) []string {
 	return out
 }
 
+// checkUpsert saves a batch, then a changed one that also holds a new job.
+func checkUpsert(t *testing.T, svc *jobs.Service, client *ent.Client) {
+	t.Helper()
+	ctx := t.Context()
+	first := time.Now().Add(-time.Hour).Truncate(time.Second)
+	scraped := func(url, title string, salary *string, at time.Time) jobs.CreateJobInput {
+		return jobs.CreateJobInput{
+			Title:     title,
+			Company:   "Acme",
+			URL:       url,
+			Source:    "test",
+			ScrapedAt: at,
+			Salary:    salary,
+		}
+	}
+
+	created, err := svc.UpsertScrapedJobs(ctx, nil)
+	attest.Ok(t, err)
+	attest.Equal(t, created, 0)
+
+	created, err = svc.UpsertScrapedJobs(ctx, []jobs.CreateJobInput{
+		scraped("https://x.com/1", "Go Dev", ptr("$100k"), first),
+		scraped("https://x.com/2", "Rust Dev", ptr("$200k"), first),
+	})
+	attest.Ok(t, err)
+	attest.Equal(t, created, 2)
+	tracked := client.Job.Query().Where(job.URL("https://x.com/1")).OnlyX(ctx)
+	client.Application.
+		Create().
+		SetUserID(newUser(t, client, "a@x").ID).
+		SetJobID(tracked.ID).
+		SetNotes("called them").
+		SaveX(ctx)
+
+	second := first.Add(time.Hour)
+	created, err = svc.UpsertScrapedJobs(ctx, []jobs.CreateJobInput{
+		scraped("https://x.com/1", "Senior Go Dev", nil, second), // no salary any more
+		scraped("https://x.com/2", "First copy", nil, second),
+		scraped("https://x.com/3", "Java Dev", ptr("$300k"), second),
+		scraped("https://x.com/2", "Last copy", ptr("$250k"), second),
+	})
+	attest.Ok(t, err)
+	attest.Equal(t, created, 1)
+
+	got := client.Job.Query().Order(job.ByURL()).AllX(ctx)
+	attest.Equal(t, titles(got), []string{"Senior Go Dev", "Last copy", "Java Dev"})
+	attest.Equal(t, []string{got[0].Salary, got[1].Salary, got[2].Salary}, []string{"", "$250k", "$300k"})
+	attest.Equal(t, got[0].ID, tracked.ID)
+	for _, j := range got {
+		attest.True(t, j.ScrapedAt.Equal(second), attest.Sprintf("%s: %v", j.URL, j.ScrapedAt))
+	}
+	attest.Equal(t, client.Application.Query().OnlyX(ctx).Notes, "called them")
+
+	// A column that no job in the batch has is emptied too.
+	_, err = svc.UpsertScrapedJobs(ctx, []jobs.CreateJobInput{scraped("https://x.com/3", "Java Dev", nil, second)})
+	attest.Ok(t, err)
+	attest.Equal(t, client.Job.Query().Where(job.URL("https://x.com/3")).OnlyX(ctx).Salary, "")
+}
+
+func TestUpsertScrapedJobsPostgres(t *testing.T) {
+	client := testutil.NewPostgres(t)
+	checkUpsert(t, jobs.NewService(client), client)
+}
+
 func TestJobService(t *testing.T) {
 	t.Run("CreateJob/OptionalFieldsUnsetWhenNil", func(t *testing.T) {
 		svc, _ := setup(t)
@@ -94,26 +159,9 @@ func TestJobService(t *testing.T) {
 		attest.True(t, errors.As(err, &ce))
 	})
 
-	t.Run("UpsertScrapedJob/CreatedThenUpdated", func(t *testing.T) {
-		svc, _ := setup(t)
-		in := jobs.CreateJobInput{
-			Title: "Go Dev", Company: "Acme", URL: "https://x.com/1", Source: "test",
-			ScrapedAt: time.Now(), Salary: ptr("$100k"),
-		}
-		created, err := svc.UpsertScrapedJob(t.Context(), in)
-		attest.Ok(t, err)
-		attest.True(t, created)
-
-		in.Title, in.Salary = "Senior Go Dev", nil // source dropped the salary
-		created, err = svc.UpsertScrapedJob(t.Context(), in)
-		attest.Ok(t, err)
-		attest.False(t, created)
-
-		res, err := svc.ListJobs(t.Context(), 0, jobs.ListJobsParams{})
-		attest.Ok(t, err)
-		attest.Equal(t, res.Total, 1)
-		attest.Equal(t, res.Jobs[0].Title, "Senior Go Dev")
-		attest.Equal(t, res.Jobs[0].Salary, "") // cleared, mirrors the source
+	t.Run("UpsertScrapedJobs/CreatedThenUpdated", func(t *testing.T) {
+		svc, client := setup(t)
+		checkUpsert(t, svc, client)
 	})
 
 	t.Run("GetJob/NotFound", func(t *testing.T) {

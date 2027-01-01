@@ -20,6 +20,12 @@ func TestCleanDescription(t *testing.T) {
 			wantText: "", wantHTML: "",
 		},
 		{
+			name:     "NUL characters, which Postgres refuses",
+			raw:      "<p>G\x00o</p>\x00",
+			wantText: "Go",
+			wantHTML: "<p>Go</p>",
+		},
+		{
 			name:     "list items stay separate (the old GoSQL bug)",
 			raw:      "<p>Skills:</p><ul><li>Go</li><li>SQL</li></ul>",
 			wantText: "Skills:\n\n- Go\n- SQL",

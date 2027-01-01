@@ -69,7 +69,7 @@ var (
 // sanitized HTML for display and structured plain text for search/matching.
 // Returns ("", "") for blank input.
 func cleanDescription(raw string) (text, safeHTML string) {
-	raw = strings.TrimSpace(raw)
+	raw = strings.TrimSpace(strings.ReplaceAll(raw, "\x00", "")) // Postgres refuses NUL
 	if raw == "" {
 		return "", ""
 	}

@@ -3,6 +3,7 @@ package scraper_test
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io"
@@ -278,6 +279,71 @@ func TestRunner_CutOff(t *testing.T) {
 	})
 }
 
+// batchJobs returns n jobs, more than fit in one batch.
+func batchJobs(n int) []scraper.Job {
+	out := make([]scraper.Job, n)
+	for i := range out {
+		out[i] = makeJob("Engineer", "Acme", fmt.Sprintf("https://example.com/%03d", i))
+	}
+	return out
+}
+
+// longText can't be compressed, which Postgres would try.
+func longText() string {
+	var b strings.Builder
+	for range 400 {
+		b.WriteString(rand.Text())
+	}
+	return b.String()
+}
+
+func TestRunner_Batches(t *testing.T) {
+	t.Run("LostConnectionIsTriedOncePerBatch", func(t *testing.T) {
+		client, svc := setup(t)
+		tries := 0
+		failOn(client, io.ErrUnexpectedEOF, func(m *ent.JobMutation) bool {
+			url, _ := m.URL()
+			if url != "https://example.com/142" {
+				return false
+			}
+			tries++
+			return true
+		})
+		out := captureLog(t)
+		attest.Error(t, scraper.NewRunner(svc, &stubScraper{name: "src", jobs: batchJobs(250)}).RunAll(t.Context()))
+		attest.Equal(t, tries, 1)
+		attest.True(t, strings.Contains(out.String(), "save 100 jobs: "), attest.Sprintf("log: %s", out))
+		attest.True(t, strings.Contains(out.String(), "created=150 updated=0 failed=100"), attest.Sprintf("log: %s", out))
+	})
+
+	// What Postgres itself refuses, and how it reports it.
+	t.Run("RefusedRows", func(t *testing.T) {
+		client := testutil.NewPostgres(t)
+		svc := jobs.NewService(client)
+		source := &stubScraper{name: "src", jobs: batchJobs(250)}
+		attest.Ok(t, scraper.NewRunner(svc, source).RunAll(t.Context()))
+
+		nul := "a\x00b"
+		source.jobs = append(source.jobs, batchJobs(252)[250:]...)
+		source.jobs[7].Description = &nul
+		source.jobs[120].URL = "https://example.com/" + longText() // too long for the index
+		source.jobs[121].URL = "https://example.com/\xff"
+		out := captureLog(t)
+		attest.Ok(t, scraper.NewRunner(svc, source).RunAll(t.Context()))
+
+		attest.Equal(t, strings.Count(out.String(), ": save "), 3, attest.Sprintf("log: %s", out))
+		for _, want := range []string{
+			`save "https://example.com/007": SQLSTATE 22021`,
+			"SQLSTATE 54000",
+			`save "https://example.com/\xff": SQLSTATE 22021`,
+			"created=2 updated=247 failed=3",
+		} {
+			attest.True(t, strings.Contains(out.String(), want), attest.Sprintf("want %s, log: %s", want, out))
+		}
+		attest.Equal(t, client.Job.Query().CountX(t.Context()), 252)
+	})
+}
+
 func captureLog(t *testing.T) *bytes.Buffer {
 	t.Helper()
 	var out bytes.Buffer
@@ -354,7 +420,7 @@ func TestRunner_Result(t *testing.T) {
 				err:     fmt.Errorf("dial %s: %w", secret, io.ErrUnexpectedEOF),
 				match:   second,
 				wantErr: true,
-				wantLog: `save "https://example.com/2": *errors.errorString`,
+				wantLog: "save 2 jobs: *errors.errorString",
 			},
 			"Prune": {
 				err:     &pq.Error{Code: "42501", Message: secret},

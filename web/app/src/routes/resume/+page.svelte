@@ -170,7 +170,12 @@
 
 			<p id="resume-note" class="text-gray-600">
 				Check for your name, address and anything else you don't want to share. This text is stored
-				in Carrier and sent to Voyage AI to match jobs. Voyage doesn't keep it or train on it.
+				in Carrier and sent to Voyage AI to match jobs. Voyage doesn't keep it or train on it. Read
+				the
+				<!-- a new tab, so that text not saved yet stays -->
+				<a href="/privacy" target="_blank" class="text-blue-600 underline"
+					>privacy page<span class="sr-only"> (opens in a new tab)</span></a
+				>.
 			</p>
 
 			<div class="flex flex-wrap items-center gap-3">

@@ -2,6 +2,7 @@
 	import { page } from '$app/state';
 	import type { Application, Job, Removed } from '$lib/types';
 	import SaveToggle from './SaveToggle.svelte';
+	import SourceLink from './SourceLink.svelte';
 	import StatusBadge from './StatusBadge.svelte';
 
 	let {
@@ -50,7 +51,9 @@
 	</div>
 
 	<div class="mt-3 flex items-center gap-2 text-xs text-gray-400">
-		<span class="rounded bg-gray-100 px-1.5 py-0.5 font-medium text-gray-600">{job.source}</span>
+		<span class="rounded bg-gray-100 px-1.5 py-0.5 font-medium text-gray-600">
+			<SourceLink {job} />
+		</span>
 		{#if job.posted_on}
 			<span>{formatDate(job.posted_on)}</span>
 		{/if}

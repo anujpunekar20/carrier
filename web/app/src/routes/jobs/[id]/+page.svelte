@@ -13,7 +13,7 @@
 </script>
 
 {#key job.id}
-	<div class="flex flex-col gap-8 pb-(--bottom)">
+	<div class="flex flex-col gap-8">
 		<a href="/" class="text-sm text-gray-500 hover:text-gray-700">← Back to jobs</a>
 
 		<!-- 1fr: the space that a tall side column needs goes below the header, not into it -->

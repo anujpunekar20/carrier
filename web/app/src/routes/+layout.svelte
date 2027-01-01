@@ -6,6 +6,7 @@
 	import { afterNavigate, invalidate, preloadCode } from '$app/navigation';
 	import { failure, goTo, logout, onWaking, signInHref, wake, WAKING } from '$lib/api';
 	import { onArrival, reload, track, working } from '$lib/reload';
+	import Footer from '$lib/components/Footer.svelte';
 	import Problem from '$lib/components/Problem.svelte';
 	import { signInProblem } from '../hooks.client';
 
@@ -35,6 +36,10 @@
 				return 'Resume · Carrier';
 			case '/account':
 				return 'Account · Carrier';
+			case '/privacy':
+				return 'Privacy · Carrier';
+			case '/terms':
+				return 'Terms · Carrier';
 			case '/[...path]':
 				return 'Page not found · Carrier';
 			default:
@@ -47,7 +52,8 @@
 	onMount(() => {
 		document.getElementById('loading')?.remove();
 
-		for (const path of ['/', '/jobs/1', '/resume', '/account']) preloadCode(path).catch(() => {});
+		for (const path of ['/', '/jobs/1', '/resume', '/account', '/privacy', '/terms'])
+			preloadCode(path).catch(() => {});
 
 		// Later, because screen readers announce only what appears in a status area they know.
 		if (signInProblem) setTimeout(() => (problem = signInProblem), 100);
@@ -103,7 +109,7 @@
 
 <svelte:document {onclickcapture} />
 
-<div class="min-h-screen bg-gray-50">
+<div class="flex min-h-screen flex-col bg-gray-50">
 	<header
 		class="fixed top-0 right-0 left-0 z-10 flex min-h-[63px] items-center justify-between gap-3 border-b border-gray-200 bg-white px-page py-4"
 	>
@@ -144,13 +150,18 @@
 			<div class="loading-bar"></div>
 		{/if}
 	</header>
-	<main class="mx-auto max-w-5xl px-page py-8 pt-20" class:outdated={leaving} aria-busy={leaving}>
+	<main
+		class="mx-auto w-full max-w-5xl grow px-page py-8 pt-20"
+		class:outdated={leaving}
+		aria-busy={leaving}
+	>
 		{#if page.data.problem}
 			<Problem problem={page.data.problem} />
 		{:else}
 			{@render children()}
 		{/if}
 	</main>
+	<Footer />
 	<!-- always here, so that screen readers announce the text when it appears -->
 	<div
 		role="status"

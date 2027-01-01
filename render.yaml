@@ -1,0 +1,34 @@
+# Settings for Render. Values marked `sync: false` are typed in on Render.
+services:
+  - type: web
+    name: carrier
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    autoDeployTrigger: checksPass
+    healthCheckPath: /healthz
+    envVars:
+      # Cloudflare, in front of every Render service, always overwrites this header.
+      - key: CLIENT_IP_HEADER
+        value: CF-Connecting-IP
+      - key: DB_SSLMODE
+        value: verify-full
+      - key: DB_PORT
+        value: "5432"
+      - key: DB_HOST
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        sync: false
+      - key: APP_URL
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: VOYAGE_API_KEY
+        sync: false

@@ -1,4 +1,6 @@
 .env
+.env.*
+backups/
 CLAUDE.md
 .claude/
 .DS_Store

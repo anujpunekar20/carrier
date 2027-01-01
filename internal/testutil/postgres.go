@@ -11,15 +11,14 @@ import (
 
 	"github.com/anujpunekar20/carrier/internal/database"
 	"github.com/anujpunekar20/carrier/internal/ent"
-	"github.com/anujpunekar20/carrier/internal/ent/migrate"
 	"github.com/lib/pq"
 )
 
-// NewPostgres creates a database of its own on the server at TEST_DATABASE_URL,
-// migrates it and returns the ent client. The database is dropped on cleanup.
+// NewPostgresURL creates an empty database of its own on the server at
+// TEST_DATABASE_URL and returns its URL. The database is dropped on cleanup.
 //
 // Without TEST_DATABASE_URL the test is skipped, or fails when CI is set.
-func NewPostgres(t *testing.T) *ent.Client {
+func NewPostgresURL(t *testing.T) string {
 	t.Helper()
 
 	adminURL := os.Getenv("TEST_DATABASE_URL")
@@ -53,17 +52,20 @@ func NewPostgres(t *testing.T) *ent.Client {
 	})
 
 	dbURL.Path = "/" + name
-	client, err := database.Open(t.Context(), dbURL.String())
+	return dbURL.String()
+}
+
+// NewPostgres is NewPostgresURL opened and migrated, as an ent client.
+func NewPostgres(t *testing.T) *ent.Client {
+	t.Helper()
+
+	client, err := database.Open(t.Context(), NewPostgresURL(t))
 	if err != nil {
 		t.Fatalf("open test database: %v", err)
 	}
 	t.Cleanup(func() { _ = client.Close() })
 
-	if err := client.Schema.Create(
-		t.Context(),
-		migrate.WithDropIndex(true),
-		migrate.WithDropColumn(true),
-	); err != nil {
+	if err := database.Migrate(t.Context(), client); err != nil {
 		t.Fatalf("migrate schema: %v", err)
 	}
 	return client

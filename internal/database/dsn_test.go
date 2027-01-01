@@ -84,14 +84,13 @@ func TestOpen(t *testing.T) {
 	for name, tc := range map[string]struct {
 		host string
 		port string
-		want string
 	}{
-		"PortNotNumeric":    {"db.invalid", "54x", "invalid port"},
-		"PortTrailingSpace": {"db.invalid", "1 ", "invalid"},
-		"HostTrailingSpace": {"db.invalid ", "1", "invalid"},
-		"HostWithPort":      {"db.invalid:1", "1", "invalid"},
-		"HostIsURL":         {"https://db.invalid", "1", "invalid"},
-		"BracketedIPv6":     {"[::1]", "1", "invalid"},
+		"PortNotNumeric":    {"db.invalid", "54x"},
+		"PortTrailingSpace": {"db.invalid", "1 "},
+		"HostTrailingSpace": {"db.invalid ", "1"},
+		"HostWithPort":      {"db.invalid:1", "1"},
+		"HostIsURL":         {"https://db.invalid", "1"},
+		"BracketedIPv6":     {"[::1]", "1"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			password := `hunter2 p@:/?#%"SECRET`
@@ -112,7 +111,7 @@ func TestOpen(t *testing.T) {
 			message := err.Error()
 			attest.False(t, strings.Contains(message, password), attest.Sprintf("%s", message))
 			attest.False(t, strings.Contains(message, escaped), attest.Sprintf("%s", message))
-			attest.True(t, strings.Contains(message, tc.want), attest.Sprintf("%s", message))
+			attest.True(t, strings.HasPrefix(message, "invalid database settings: "), attest.Sprintf("%s", message))
 			t.Log(message)
 		})
 	}

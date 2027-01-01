@@ -67,6 +67,9 @@ func login(t *testing.T, client *ent.Client, sub string) (int, string) {
 	return u.ID, auth.SessionCookie + "=" + token
 }
 
+// mePath is where the user is deleted.
+func mePath(userID int) string { return fmt.Sprintf("/api/v1/auth/me?id=%d", userID) }
+
 func setCookie(resp *http.Response, name string) string {
 	for _, h := range resp.Header.Values("Set-Cookie") {
 		if strings.HasPrefix(h, name+"=") {
@@ -263,6 +266,47 @@ func TestAuthHandlers(t *testing.T) {
 			}
 		})
 
+		// Google's answers can hold a token or an email address, so only OAuth's own
+		// codes are logged.
+		t.Run("ErrorTextNotLogged", func(t *testing.T) {
+			for code, want := range map[string]string{
+				"invalid_client":    "invalid_client",
+				"invalid_grant":     "invalid_grant",
+				"private text":      "*oauth2.RetrieveError",
+				"invalid_grant a@x": "*oauth2.RetrieveError",
+				"":                  "*oauth2.RetrieveError",
+			} {
+				app, _, _ := setupApp(t, testAppURL, auth.GoogleClaims{}, fmt.Errorf("private text: %w", &oauth2.RetrieveError{
+					Response:         &http.Response{Status: "400 Bad Request"},
+					Body:             []byte("private text"),
+					ErrorCode:        code,
+					ErrorDescription: "private text",
+				}))
+				logged := captureLog(t)
+				sc, state := startLogin(t, app, "/")
+				signInFailed(t, callback(t, app, sc, "code=c&state="+url.QueryEscape(state)), "/?signin=failed")
+				attest.Equal(t, logged.String(), "google exchange: "+want+"\n")
+			}
+			app, _, _ := setupApp(t, testAppURL, okClaims, nil)
+			logged := captureLog(t)
+			sc, state := startLogin(t, app, "/")
+			signInFailed(t, callback(t, app, sc, "error=private+text&state="+url.QueryEscape(state)), "/?signin=failed")
+			attest.Equal(t, logged.String(), "google callback: Google reported an error\n")
+		})
+
+		t.Run("AccountDeletedMeanwhile", func(t *testing.T) {
+			app, client, _ := setupApp(t, testAppURL, okClaims, nil)
+			client.Session.Use(func(next ent.Mutator) ent.Mutator {
+				return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+					client.User.Delete().ExecX(ctx)
+					return next.Mutate(ctx, m)
+				})
+			})
+			sc, state := startLogin(t, app, "/")
+			signInFailed(t, callback(t, app, sc, "code=c&state="+url.QueryEscape(state)), "/?signin=failed")
+			attest.Equal(t, client.User.Query().CountX(t.Context())+client.Session.Query().CountX(t.Context()), 0)
+		})
+
 		t.Run("DatabaseError", func(t *testing.T) {
 			for name, fail := range map[string]func(*ent.Client){
 				"User": func(c *ent.Client) {
@@ -402,8 +446,83 @@ func TestAuthHandlers(t *testing.T) {
 	})
 
 	t.Run("Me/Anonymous401", func(t *testing.T) {
-		app, _, _ := setupApp(t, testAppURL, okClaims, nil)
-		resp := testutil.Do(t, app, http.MethodGet, "/api/v1/auth/me", nil)
+		for _, method := range []string{http.MethodGet, http.MethodDelete} {
+			app, _, _ := setupApp(t, testAppURL, okClaims, nil)
+			resp := testutil.Do(t, app, method, "/api/v1/auth/me", nil)
+			attest.Equal(t, resp.StatusCode, http.StatusUnauthorized)
+		}
+	})
+
+	t.Run("Me/DeletedMeanwhile401", func(t *testing.T) {
+		app, client, _ := setupApp(t, testAppURL, okClaims, nil)
+		_, cookie := login(t, client, "a")
+		client.User.Intercept(ent.InterceptFunc(func(next ent.Querier) ent.Querier {
+			return ent.QuerierFunc(func(ctx context.Context, q ent.Query) (ent.Value, error) {
+				client.User.Delete().ExecX(ctx)
+				return next.Query(ctx, q)
+			})
+		}))
+		resp := testutil.DoAs(t, app, cookie, http.MethodGet, "/api/v1/auth/me", nil)
 		attest.Equal(t, resp.StatusCode, http.StatusUnauthorized)
+	})
+
+	t.Run("DeleteMe", func(t *testing.T) {
+		app, client, _ := setupApp(t, testAppURL, okClaims, nil)
+		uid, cookie := login(t, client, "a")
+		token, err := auth.NewService(client).CreateSession(t.Context(), uid)
+		attest.Ok(t, err)
+		device := auth.SessionCookie + "=" + token
+		_, other := login(t, client, "b")
+
+		resp := testutil.DoAs(t, app, cookie, http.MethodDelete, mePath(uid), nil)
+		attest.Equal(t, resp.StatusCode, http.StatusNoContent)
+		cleared(t, setCookie(resp, "session"))
+
+		for cookie, want := range map[string]int{
+			cookie: http.StatusUnauthorized,
+			device: http.StatusUnauthorized,
+			other:  http.StatusOK,
+		} {
+			resp := testutil.DoAs(t, app, cookie, http.MethodGet, "/api/v1/auth/me", nil)
+			attest.Equal(t, resp.StatusCode, want)
+		}
+		again := testutil.DoAs(t, app, cookie, http.MethodDelete, mePath(uid), nil)
+		attest.Equal(t, again.StatusCode, http.StatusUnauthorized)
+	})
+
+	// The page shows one account, but another tab has signed in to a second one.
+	t.Run("DeleteMe/NotTheAccountShown", func(t *testing.T) {
+		app, client, _ := setupApp(t, testAppURL, okClaims, nil)
+		shown, _ := login(t, client, "a")
+		signedIn, cookie := login(t, client, "b")
+		for _, query := range []string{
+			fmt.Sprintf("?id=%d", shown),
+			fmt.Sprintf("?id=%dx", signedIn),
+			"?id=",
+			"?id=0",
+			"",
+		} {
+			resp := testutil.DoAs(t, app, cookie, http.MethodDelete, "/api/v1/auth/me"+query, nil)
+			attest.Equal(t, resp.StatusCode, http.StatusConflict, attest.Sprint(query))
+			var answer struct{ Error string }
+			testutil.Decode(t, resp, &answer)
+			attest.Equal(t, answer.Error, "signed in with another account")
+			attest.Equal(t, setCookie(resp, "session"), "")
+			attest.Equal(t, client.User.Query().CountX(t.Context()), 2)
+		}
+	})
+
+	// Nothing is deleted, so the visitor stays signed in.
+	t.Run("DeleteMe/Fails", func(t *testing.T) {
+		app, client, _ := setupApp(t, testAppURL, okClaims, nil)
+		uid, cookie := login(t, client, "a")
+		client.User.Use(func(ent.Mutator) ent.Mutator { return failingMutator{} })
+		logged := captureLog(t)
+		resp := testutil.DoAs(t, app, cookie, http.MethodDelete, mePath(uid), nil)
+		attest.Equal(t, resp.StatusCode, http.StatusInternalServerError)
+		attest.Equal(t, setCookie(resp, "session"), "")
+		attest.Equal(t, logged.String(), "DELETE /api/v1/auth/me: *errors.errorString\n")
+		resp = testutil.DoAs(t, app, cookie, http.MethodGet, "/api/v1/auth/me", nil)
+		attest.Equal(t, resp.StatusCode, http.StatusOK)
 	})
 }

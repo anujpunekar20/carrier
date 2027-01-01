@@ -28,7 +28,11 @@ func Session(svc *Service) fiber.Handler {
 // RequireUser rejects anonymous requests with 401.
 func RequireUser(c fiber.Ctx) error {
 	if fiber.Locals[int](c, "user_id") == 0 {
-		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "sign in required"})
+		return signInRequired(c)
 	}
 	return c.Next()
+}
+
+func signInRequired(c fiber.Ctx) error {
+	return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "sign in required"})
 }

@@ -104,6 +104,8 @@ func (h *Handler) SaveApplication(c fiber.Ctx) error {
 			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "job not found"})
 		case ent.IsValidationError(err):
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "notes must be at most 5000 characters"})
+		case ent.IsConstraintError(err): // the account was deleted meanwhile
+			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "sign in required"})
 		}
 		return internalError(c, "save application", err)
 	}

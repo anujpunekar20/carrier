@@ -7,8 +7,10 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/anujpunekar20/carrier/internal/auth"
 	"github.com/anujpunekar20/carrier/internal/config"
 	"github.com/anujpunekar20/carrier/internal/database"
+	"github.com/anujpunekar20/carrier/internal/middleware"
 )
 
 func main() {
@@ -21,13 +23,19 @@ func main() {
 		log.Fatal("GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and APP_URL must be set")
 	}
 
+	ctx := context.Background()
 	client, err := database.NewDB(*cfg)
 	if err != nil {
-		log.Fatal(err)
+		middleware.LogError(ctx, "open database (check the DB_ settings, DB_SSLMODE too)", err)
+		os.Exit(1)
 	}
 
-	if err := database.Migrate(context.Background(), client); err != nil {
-		log.Fatalf("failed to run migrations: %v", err)
+	if err := database.Migrate(ctx, client); err != nil {
+		middleware.LogError(ctx, "migrate database", err)
+		os.Exit(1)
+	}
+	if err := auth.NewService(client).DeleteExpiredSessions(ctx); err != nil {
+		middleware.LogError(ctx, "delete expired sessions", err)
 	}
 
 	app := newApp(*cfg, client)
@@ -49,6 +57,7 @@ func main() {
 	log.Println("Server stopped gracefully")
 
 	if err := client.Close(); err != nil {
-		log.Fatalf("DB shutdown failed: %v", err)
+		middleware.LogError(ctx, "close database", err)
+		os.Exit(1)
 	}
 }

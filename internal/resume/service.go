@@ -31,8 +31,8 @@ func (e InputError) Error() string { return string(e) }
 // database failure.
 var ErrEmbedding = errors.New("resume: embedding failed")
 
-// ErrSuperseded marks a save that lost to a delete or another save made while it
-// was waiting for its embedding.
+// ErrSuperseded marks a save that lost to a delete, of the resume or the account,
+// or to another save made while it was waiting for its embedding.
 var ErrSuperseded = errors.New("resume: superseded by a later change")
 
 type Service struct {
@@ -79,6 +79,9 @@ func (s *Service) Save(ctx context.Context, userID int, text string) (*ent.Resum
 	u, err := s.db.User.UpdateOneID(userID).
 		AddResumeRev(1).
 		Save(ctx)
+	if ent.IsNotFound(err) { // the account was deleted meanwhile
+		return nil, ErrSuperseded
+	}
 	if err != nil {
 		return nil, err
 	}

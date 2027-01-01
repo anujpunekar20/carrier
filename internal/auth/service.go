@@ -88,6 +88,24 @@ func (s *Service) DeleteSession(ctx context.Context, token string) error {
 	return err
 }
 
+// DeleteExpiredSessions removes those nobody came back with; SessionUser only
+// removes the one it is asked about.
+func (s *Service) DeleteExpiredSessions(ctx context.Context) error {
+	_, err := s.db.Session.Delete().
+		Where(session.ExpiresAtLT(time.Now())).
+		Exec(ctx)
+	return err
+}
+
 func (s *Service) GetUser(ctx context.Context, id int) (*ent.User, error) {
 	return s.db.User.Get(ctx, id)
+}
+
+// DeleteUser removes the user; the database then removes their sessions, resume
+// and applications. A missing user is not an error: two devices may ask at once.
+func (s *Service) DeleteUser(ctx context.Context, id int) error {
+	_, err := s.db.User.Delete().
+		Where(user.ID(id)).
+		Exec(ctx)
+	return err
 }

@@ -2,6 +2,7 @@ import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
+	deleteAccount,
 	deleteApplication,
 	deleteResume,
 	failure,
@@ -147,6 +148,17 @@ for (const [status, message] of [
 		await assert.rejects(saveApplication(1, {}), (e) => failure(e, 'Failed to save') === message);
 	});
 }
+
+test('deleting the account: asked once, and a lost answer has no status', async (t) => {
+	for (const answer of [noConnection, html(503), html(500)]) {
+		const fetch = server(answer);
+		t.mock.method(globalThis, 'fetch', fetch);
+		await assert.rejects(deleteAccount(1), (e) => e.status === undefined);
+		assert.equal(fetch.calls, 1);
+	}
+	t.mock.method(globalThis, 'fetch', server(json(500, { error: 'internal server error' })));
+	await assert.rejects(deleteAccount(1), (e) => e.status === 500);
+});
 
 test('the page shown before the app starts uses the same words', () => {
 	const html = readFileSync(new URL('../app.html', import.meta.url), 'utf8');

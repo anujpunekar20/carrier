@@ -433,6 +433,20 @@ func TestSupersededSave(t *testing.T) {
 		attest.Equal(t, status, http.StatusOK)
 	})
 
+	// Before the save's first write, and while it waits for its embedding.
+	t.Run("ByAccountDeletion", func(t *testing.T) {
+		app, client, f := setup(t)
+		uid, cookie := login(t, client, "a")
+		svc := auth.NewService(client)
+		pending(t, app, f, cookie, func() { attest.Ok(t, svc.DeleteUser(t.Context(), uid)) })
+		attest.Equal(t, client.Resume.Query().CountX(t.Context()), 0)
+
+		_, err := resume.NewService(client, f.embed).Save(t.Context(), uid, "late")
+		attest.ErrorIs(t, err, resume.ErrSuperseded)
+		attest.Equal(t, f.calls, 1)
+		attest.Equal(t, client.Resume.Query().CountX(t.Context()), 0)
+	})
+
 	t.Run("BySaveThenDelete", func(t *testing.T) {
 		app, client, f := setup(t)
 		_, cookie := login(t, client, "a")

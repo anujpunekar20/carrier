@@ -261,6 +261,15 @@ export function logout(): Promise<void> {
 	return write<void>('/auth/logout', { method: 'POST', signal });
 }
 
+/**
+ * Deletes the account with this id. 409 if the visitor is signed in with another one by now. An
+ * error without a status may have come after the account was deleted.
+ */
+export function deleteAccount(id: number): Promise<void> {
+	const signal = AbortSignal.timeout(LIMIT_MS);
+	return write<void>(`/auth/me?id=${id}`, { method: 'DELETE', signal });
+}
+
 export function signInHref(url: URL): string {
 	return `${BASE}/auth/google?return_to=${encodeURIComponent(url.pathname + url.search)}`;
 }

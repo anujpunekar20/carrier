@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"log"
+	"os"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -14,7 +16,8 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/recover"
 )
 
-// ErrorHandler is a Fiber ErrorHandler that always returns JSON.
+// ErrorHandler is a Fiber ErrorHandler that always returns JSON. Errors nobody
+// expected are logged here; a handler that logs one itself answers it too.
 func ErrorHandler(c fiber.Ctx, err error) error {
 	code := fiber.StatusInternalServerError
 	msg := "internal server error"
@@ -23,6 +26,8 @@ func ErrorHandler(c fiber.Ctx, err error) error {
 	if errors.As(err, &fe) {
 		code = fe.Code
 		msg = fe.Message
+	} else {
+		LogError(c.Context(), c.Method()+" "+c.Route().Path, err)
 	}
 
 	return c.Status(code).JSON(fiber.Map{"error": msg})
@@ -104,6 +109,21 @@ func securityHeaders(hsts bool) fiber.Handler {
 func Register(app *fiber.App, appURL string) {
 	app.Use(securityHeaders(strings.HasPrefix(appURL, "https://")))
 	app.Use(recover.New())
-	app.Use(logger.New())
+	app.Use(logger.New(logger.Config{
+		Stream: os.Stdout,
+		// Without a terminal, colours are cut out of each line, which then arrives in
+		// pieces: lines of requests at the same time would mix.
+		DisableColors: true,
+		// No ${error}: its text can quote personal data, see LogError. ${path} comes
+		// without the query.
+		Format: "[${time}] ${ip} ${status} - ${latency} ${method} ${path}\n",
+		CustomTags: map[string]logger.LogFunc{
+			// Escaped, because fasthttp refuses only ASCII control characters.
+			logger.TagPath: func(out logger.Buffer, c fiber.Ctx, _ *logger.Data, _ string) (int, error) {
+				quoted := strconv.Quote(c.Path())
+				return out.WriteString(quoted[1 : len(quoted)-1])
+			},
+		},
+	}))
 	app.Use(cors.New(cors.Config{AllowOrigins: []string{appURL}, AllowCredentials: true}))
 }

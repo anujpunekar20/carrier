@@ -10,6 +10,7 @@ import (
 	"github.com/anujpunekar20/carrier/internal/auth"
 	"github.com/anujpunekar20/carrier/internal/ent"
 	"github.com/anujpunekar20/carrier/internal/testutil"
+	"github.com/pgvector/pgvector-go"
 	"go.akshayshah.org/attest"
 )
 
@@ -22,6 +23,71 @@ func authSetup(t *testing.T) (*auth.Service, *ent.Client) {
 func newUser(t *testing.T, client *ent.Client, email string) *ent.User {
 	t.Helper()
 	return client.User.Create().SetEmail(email).SaveX(t.Context())
+}
+
+// fill gives the user a second session, a saved job and a resume.
+func fill(t *testing.T, client *ent.Client, userID, jobID int) {
+	t.Helper()
+	_, err := auth.NewService(client).CreateSession(t.Context(), userID)
+	attest.Ok(t, err)
+	client.Application.Create().
+		SetUserID(userID).
+		SetJobID(jobID).
+		SetNotes("my notes").
+		ExecX(t.Context())
+	client.Resume.Create().
+		SetUserID(userID).
+		SetText("my resume").
+		SetEmbedding(pgvector.NewVector(make([]float32, 1024))).
+		ExecX(t.Context())
+}
+
+// owners returns whose each session, application and resume is.
+func owners(t *testing.T, client *ent.Client) (sessions, applications, resumes []int) {
+	t.Helper()
+	for _, row := range client.Session.Query().AllX(t.Context()) {
+		sessions = append(sessions, row.UserID)
+	}
+	for _, row := range client.Application.Query().AllX(t.Context()) {
+		applications = append(applications, row.UserID)
+	}
+	for _, row := range client.Resume.Query().AllX(t.Context()) {
+		resumes = append(resumes, row.UserID)
+	}
+	return sessions, applications, resumes
+}
+
+// testDeleteUser also runs on Postgres, where a migration set the cascades.
+func testDeleteUser(t *testing.T, svc *auth.Service, client *ent.Client) {
+	t.Helper()
+	ctx := t.Context()
+	job := client.Job.Create().SetTitle("t").SetCompany("c").SetURL("https://x/1").
+		SetSource("s").SetScrapedAt(time.Now()).SaveX(ctx)
+	uid, _ := login(t, client, "a")
+	other, _ := login(t, client, "b")
+	fill(t, client, uid, job.ID)
+	fill(t, client, other, job.ID)
+	client.DailyUsage.Create().SetDay("2026-12-31").SetKey("u:hash").SetCount(15).ExecX(ctx)
+	before := client.User.GetX(ctx, other)
+
+	attest.Ok(t, svc.DeleteUser(ctx, uid))
+	attest.Ok(t, svc.DeleteUser(ctx, uid)) // as from two devices at once
+
+	attest.Equal(t, client.User.Query().OnlyX(ctx).String(), before.String())
+	sessions, applications, resumes := owners(t, client)
+	attest.Equal(t, sessions, []int{other, other})
+	attest.Equal(t, applications, []int{other})
+	attest.Equal(t, resumes, []int{other})
+	attest.Equal(t, client.Application.Query().OnlyX(ctx).Notes, "my notes")
+	attest.Equal(t, client.Resume.Query().OnlyX(ctx).Text, "my resume")
+	attest.Equal(t, client.Job.Query().CountX(ctx), 1)
+	// Otherwise deleting an account would reset its daily limit.
+	attest.Equal(t, client.DailyUsage.Query().OnlyX(ctx).Count, 15)
+
+	again, err := svc.UpsertGoogleUser(ctx, "a", "a@x.com", "A")
+	attest.Ok(t, err)
+	attest.NotEqual(t, again.ID, uid)
+	attest.Equal(t, again.QueryApplications().CountX(ctx)+again.QueryResume().CountX(ctx)+again.QuerySessions().CountX(ctx), 0)
 }
 
 func TestAuthService(t *testing.T) {
@@ -107,12 +173,24 @@ func TestAuthService(t *testing.T) {
 		attest.False(t, ok)
 		attest.Ok(t, svc.DeleteSession(t.Context(), token))
 	})
-	t.Run("UserDeleteCascadesSessions", func(t *testing.T) {
+	t.Run("DeleteExpiredSessions", func(t *testing.T) {
 		svc, client := authSetup(t)
 		u := newUser(t, client, "a@x.com")
 		_, err := svc.CreateSession(t.Context(), u.ID)
 		attest.Ok(t, err)
-		client.User.DeleteOneID(u.ID).ExecX(t.Context())
-		attest.Equal(t, client.Session.Query().CountX(t.Context()), 0)
+		client.Session.Update().SetExpiresAt(time.Now().Add(-time.Second)).ExecX(t.Context())
+		token, err := svc.CreateSession(t.Context(), u.ID)
+		attest.Ok(t, err)
+
+		attest.Ok(t, svc.DeleteExpiredSessions(t.Context()))
+
+		attest.Equal(t, client.Session.Query().CountX(t.Context()), 1)
+		_, ok, err := svc.SessionUser(t.Context(), token)
+		attest.Ok(t, err)
+		attest.True(t, ok)
+	})
+	t.Run("DeleteUser", func(t *testing.T) {
+		svc, client := authSetup(t)
+		testDeleteUser(t, svc, client)
 	})
 }

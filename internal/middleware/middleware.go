@@ -1,9 +1,11 @@
 package middleware
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"log"
+	"unicode/utf8"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/cors"
@@ -41,6 +43,41 @@ func LogError(ctx context.Context, op string, err error) {
 		err = inner
 	}
 	log.Printf("%s: %T", op, err)
+}
+
+// hasNUL reports whether JSON contains \u0000, the only way to write a NUL in
+// it. After an odd number of backslashes, \u0000 is visible text.
+func hasNUL(json []byte) bool {
+	escape := []byte(`\u0000`)
+	for {
+		i := bytes.Index(json, escape)
+		if i < 0 {
+			return false
+		}
+		before := i - len(bytes.TrimRight(json[:i], `\`))
+		if before%2 == 0 {
+			return true
+		}
+		json = json[i+len(escape):]
+	}
+}
+
+// ValidText rejects text that Postgres can't store or compare: NUL characters,
+// and query values that aren't UTF-8. JSON bodies are always read as UTF-8.
+// It also refuses encoded bodies, which the website never sends, so handlers
+// only ever read a body as it arrived.
+func ValidText(c fiber.Ctx) error {
+	if len(c.Request().Header.PeekAll(fiber.HeaderContentEncoding)) > 0 {
+		return fiber.ErrUnsupportedMediaType
+	}
+	valid := !hasNUL(c.BodyRaw())
+	for _, value := range c.Request().URI().QueryArgs().All() {
+		valid = valid && utf8.Valid(value) && !bytes.Contains(value, []byte{0})
+	}
+	if !valid {
+		return fiber.NewError(fiber.StatusBadRequest, "invalid characters")
+	}
+	return c.Next()
 }
 
 // Register attaches global middleware to app in order: recover → logger → cors.

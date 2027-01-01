@@ -75,6 +75,7 @@
 		bind:this={companyInput}
 		bind:value={f.company}
 		onchange={emit}
+		maxlength="200"
 		placeholder="Company"
 		aria-label="Company"
 		class={field}

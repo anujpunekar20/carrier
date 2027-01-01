@@ -1,8 +1,10 @@
 package jobs_test
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -122,7 +124,7 @@ func TestJobService(t *testing.T) {
 
 	t.Run("ListJobs/PaginationDefaultsAndClamping", func(t *testing.T) {
 		svc, _ := setup(t)
-		for i := range 25 {
+		for i := range 55 {
 			create(t, svc, jobs.CreateJobInput{Title: fmt.Sprintf("job-%02d", i), Company: "Acme"})
 		}
 
@@ -133,16 +135,16 @@ func TestJobService(t *testing.T) {
 			wantLimit         int
 		}{
 			{"zero values default", 0, 0, 1, 20, 20},
-			{"limit over 100 resets", 1, 101, 1, 20, 20},
-			{"negative limit resets", 1, -5, 1, 20, 20},
-			{"limit 100 allowed", 1, 100, 1, 25, 100},
-			{"second page", 2, 20, 2, 5, 20},
+			{"limit over 50 resets", 1, 51, 1, 20, 20},
+			{"negative limit resets", 1, -1, 1, 20, 20},
+			{"limit 50 allowed", 1, 50, 1, 50, 50},
+			{"last page", 3, 20, 3, 15, 20},
 			{"past the end", 5, 20, 5, 0, 20},
 		}
 		for _, c := range cases {
 			res, err := svc.ListJobs(t.Context(), 0, jobs.ListJobsParams{Page: c.page, Limit: c.limit})
 			attest.Ok(t, err)
-			attest.Equal(t, res.Total, 25, attest.Sprint(c.name))
+			attest.Equal(t, res.Total, 55, attest.Sprint(c.name))
 			attest.Equal(t, res.Page, c.wantPage, attest.Sprint(c.name))
 			attest.Equal(t, res.Limit, c.wantLimit, attest.Sprint(c.name))
 			attest.Equal(t, len(res.Jobs), c.wantLen, attest.Sprint(c.name))
@@ -383,7 +385,7 @@ func TestNewestOrder(t *testing.T) {
 				uid := newUser(t, client, "a@x.com").ID // no resume
 				seedDated(t, svc)
 
-				for _, limit := range []int{1, 4, 100} {
+				for _, limit := range []int{1, 4, 50} {
 					var got []string
 					for page := 1; len(got) < len(newestFirst); page++ {
 						res, err := svc.ListJobs(t.Context(), uid, jobs.ListJobsParams{Sort: sort, Page: page, Limit: limit})
@@ -394,6 +396,80 @@ func TestNewestOrder(t *testing.T) {
 					}
 					attest.Equal(t, got, newestFirst, attest.Sprint(limit))
 				}
+			})
+		}
+	}
+}
+
+func TestHugePage(t *testing.T) {
+	for _, d := range databases {
+		t.Run(d.name, func(t *testing.T) {
+			svc := jobs.NewService(d.open(t))
+			create(t, svc, jobs.CreateJobInput{Title: "Go Dev", Company: "Acme"})
+
+			for _, page := range []int{math.MaxInt, math.MaxInt/20 + 2, math.MaxInt64/2 + 2} {
+				res, err := svc.ListJobs(t.Context(), 0, jobs.ListJobsParams{Page: page})
+				attest.Ok(t, err)
+				attest.Equal(t, res.Total, 1)
+				attest.Equal(t, res.Page, page)
+				attest.True(t, res.Jobs != nil) // JSON [], not null
+				attest.Equal(t, len(res.Jobs), 0)
+			}
+		})
+	}
+}
+
+// The list is most of what the database sends, and descriptions were most of the list.
+func TestListWithoutDescriptions(t *testing.T) {
+	for _, d := range databases {
+		for _, sort := range []string{"", "fit"} {
+			if d.name == "sqlite" && sort == "fit" {
+				continue // no vectors
+			}
+			t.Run(d.name+"/sort="+sort, func(t *testing.T) {
+				client := d.open(t)
+				svc := jobs.NewService(client)
+				uid := newUser(t, client, "a@x.com").ID
+				if sort == "fit" {
+					uid = userWithResume(t, client, "b@x.com", vector(1))
+				}
+				want := create(t, svc, jobs.CreateJobInput{
+					Title:           "Go Dev",
+					Company:         "Acme",
+					Location:        ptr("Pune"),
+					Salary:          ptr("10"),
+					EmploymentType:  ptr("contract"),
+					Description:     ptr("needs kafka"),
+					DescriptionHTML: ptr("<p>needs kafka</p>"),
+					PostedOn:        day(1),
+					Region:          "india",
+					Senior:          true,
+				})
+				client.Application.Create().SetUserID(uid).SetJobID(want.ID).ExecX(t.Context())
+
+				res, err := svc.ListJobs(t.Context(), uid, jobs.ListJobsParams{Query: "kafka", Sort: sort})
+				attest.Ok(t, err)
+				attest.Equal(t, res.Sort, sort)
+				attest.Equal(t, res.Total, 1)
+				attest.Equal(t, len(res.Jobs), 1)
+				attest.Equal(t, len(res.Jobs[0].Edges.Applications), 1)
+
+				fields := func(v any) map[string]any {
+					raw, err := json.Marshal(v)
+					attest.Ok(t, err)
+					var m map[string]any
+					attest.Ok(t, json.Unmarshal(raw, &m))
+					return m
+				}
+				listed := fields(res.Jobs[0])
+				full, err := svc.GetJob(t.Context(), uid, want.ID)
+				attest.Ok(t, err)
+				detail := fields(full)
+				attest.Equal(t, detail["description"], any("needs kafka"))
+				attest.Equal(t, detail["description_html"], any("<p>needs kafka</p>"))
+				delete(detail, "description")
+				delete(detail, "description_html")
+				attest.Equal(t, listed, detail) // all the rest is still there
 			})
 		}
 	}

@@ -1,7 +1,9 @@
 package jobs
 
 import (
+	"fmt"
 	"strconv"
+	"unicode/utf8"
 
 	"github.com/anujpunekar20/carrier/internal/auth"
 	"github.com/anujpunekar20/carrier/internal/ent"
@@ -9,6 +11,8 @@ import (
 	"github.com/anujpunekar20/carrier/internal/middleware"
 	"github.com/gofiber/fiber/v3"
 )
+
+const maxSearchChars = 200
 
 type Handler struct {
 	service *Service
@@ -31,6 +35,14 @@ func (h *Handler) ListJobs(c fiber.Ctx) error {
 		Page:           fiber.Query[int](c, "page", 1),
 		Limit:          fiber.Query[int](c, "limit", 20),
 		Sort:           c.Query("sort"),
+	}
+
+	for _, text := range []string{params.Query, params.Company, params.Location} {
+		if utf8.RuneCountInString(text) > maxSearchChars {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+				"error": fmt.Sprintf("search text must be at most %d characters", maxSearchChars),
+			})
+		}
 	}
 
 	uid, signedIn := auth.CurrentUserID(c)

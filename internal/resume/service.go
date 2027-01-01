@@ -67,8 +67,6 @@ func (s *Service) Save(ctx context.Context, userID int, text string) (*ent.Resum
 		return nil, InputError("resume text is required")
 	case utf8.RuneCountInString(text) > MaxChars:
 		return nil, InputError(fmt.Sprintf("resume must be at most %d characters", MaxChars))
-	case strings.ContainsRune(text, 0): // Postgres text cannot hold NUL
-		return nil, InputError("resume contains unsupported characters")
 	}
 
 	// Before the unchanged check: saving the current text again also cancels a

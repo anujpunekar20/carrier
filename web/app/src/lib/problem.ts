@@ -11,8 +11,8 @@ export interface Problem {
  * version.json, without a time limit, so a silent host would leave the visitor with nothing.
  */
 export function problem(e: unknown, url: URL, fallback = WRONG): Problem {
-	// Nobody is looking: the link was only hovered over, or the visitor has left. SvelteKit keeps
-	// what a hover loaded for the click, unless it is an error().
+	// Nobody is looking: the link was only pressed so far, or the visitor has left. SvelteKit keeps
+	// what a press loaded for the click, unless it is an error().
 	if (isElsewhere(url)) error(503);
 	return { message: failure(e, fallback) };
 }

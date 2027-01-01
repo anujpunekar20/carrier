@@ -5,9 +5,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/anujpunekar20/carrier/internal/middleware"
@@ -97,6 +99,76 @@ func TestErrorHandler(t *testing.T) {
 		attest.Ok(t, err)
 		defer resp.Body.Close() //nolint:errcheck
 		attest.Equal(t, resp.StatusCode, http.StatusInternalServerError)
+	})
+}
+
+func TestValidText(t *testing.T) {
+	// send answers 200 with the body if ValidText accepts the request.
+	send := func(t *testing.T, method, text string, encodings ...string) *http.Response {
+		t.Helper()
+		app := newApp()
+		app.Use(middleware.ValidText, func(c fiber.Ctx) error { return c.Send(c.Body()) })
+		req := httptest.NewRequestWithContext(t.Context(), method, "/", strings.NewReader(text))
+		req.Header["Content-Encoding"] = encodings
+		resp, err := app.Test(req)
+		attest.Ok(t, err)
+		t.Cleanup(func() { _ = resp.Body.Close() })
+		return resp
+	}
+
+	t.Run("BodyEncoding", func(t *testing.T) {
+		for name, encodings := range map[string][]string{
+			"Gzip":      {"gzip"},
+			"Identity":  {"identity"},
+			"Unknown":   {"x"},
+			"Empty":     {""},
+			"List":      {"gzip, br"},
+			"Repeated":  {"identity", "gzip"},
+			"EmptyThen": {"", "gzip"},
+		} {
+			t.Run(name, func(t *testing.T) {
+				for _, text := range []string{"{}", ""} {
+					resp := send(t, http.MethodPut, text, encodings...)
+					attest.Equal(t, resp.StatusCode, http.StatusUnsupportedMediaType, attest.Sprint(text))
+					b, err := io.ReadAll(resp.Body)
+					attest.Ok(t, err)
+					attest.Equal(t, string(b), `{"error":"Unsupported Media Type"}`)
+				}
+			})
+		}
+	})
+	t.Run("PlainBody", func(t *testing.T) {
+		resp := send(t, http.MethodPut, "{}")
+		attest.Equal(t, resp.StatusCode, http.StatusOK)
+	})
+	t.Run("EscapedNUL", func(t *testing.T) {
+		const size = 512 * 1024
+		for name, tc := range map[string]struct {
+			text string
+			want int
+		}{
+			"AtTheStart":      {`\u0000`, http.StatusBadRequest},
+			"AfterText":       {`"a\u0000"`, http.StatusBadRequest},
+			"AfterVisible":    {`"\\u0000\u0000"`, http.StatusBadRequest},
+			"Visible":         {`"\\u0000"`, http.StatusOK},
+			"OtherEscape":     {`"\u0001"`, http.StatusOK},
+			"CutShort":        {`"\u000`, http.StatusOK},
+			"OnlyNUL":         {strings.Repeat(`\u0000`, size/6), http.StatusBadRequest},
+			"OnlyVisible":     {strings.Repeat(`\\u0000`, size/7), http.StatusOK},
+			"OnlyBackslashes": {strings.Repeat(`\`, size), http.StatusOK},
+			"BackslashesThenNUL": {
+				strings.Repeat(`\`, size-6) + `\u0000`,
+				http.StatusBadRequest,
+			},
+			"BackslashesThenVisible": {
+				strings.Repeat(`\`, size-7) + `\u0000`,
+				http.StatusOK,
+			},
+		} {
+			t.Run(name, func(t *testing.T) {
+				attest.Equal(t, send(t, http.MethodPut, tc.text).StatusCode, tc.want)
+			})
+		}
 	})
 }
 

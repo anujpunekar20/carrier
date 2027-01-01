@@ -1,6 +1,6 @@
-import { onWaking, WAKING } from '$lib/api';
+import { BUSY, onWaking, WAKING } from '$lib/api';
 
-export let signInFailed = false;
+export let signInProblem = '';
 
 /** Until the layout draws, the page in app.html says what the app is waiting for. */
 function reportWaiting() {
@@ -35,8 +35,10 @@ function applyStyles() {
 /** Tidies the address before the router, or any page or link, reads it. */
 function tidyAddress() {
 	const url = new URL(location.href);
-	signInFailed = url.searchParams.get('signin') === 'failed';
-	if (signInFailed) url.searchParams.delete('signin');
+	const signin = url.searchParams.get('signin');
+	if (signin === 'failed') signInProblem = "Sign-in didn't work. Please try again.";
+	if (signin === 'busy') signInProblem = BUSY;
+	if (signInProblem) url.searchParams.delete('signin');
 	try {
 		decodeURI(url.pathname);
 	} catch {

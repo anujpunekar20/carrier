@@ -7,7 +7,7 @@
 	import { failure, goTo, logout, onWaking, signInHref, wake, WAKING } from '$lib/api';
 	import { onArrival, reload, track, working } from '$lib/reload';
 	import Problem from '$lib/components/Problem.svelte';
-	import { signInFailed } from '../hooks.client';
+	import { signInProblem } from '../hooks.client';
 
 	let { children, data } = $props();
 
@@ -26,9 +26,7 @@
 		for (const path of ['/', '/jobs/1', '/resume']) preloadCode(path).catch(() => {});
 
 		// Later, because screen readers announce only what appears in a status area they know.
-		if (signInFailed) {
-			setTimeout(() => (problem = "Sign-in didn't work. Please try again."), 100);
-		}
+		if (signInProblem) setTimeout(() => (problem = signInProblem), 100);
 	});
 
 	afterNavigate(onArrival);

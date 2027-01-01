@@ -5,6 +5,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/anujpunekar20/carrier/internal/middleware"
 	"github.com/gofiber/fiber/v3"
@@ -26,8 +28,12 @@ func NewHandler(svc *Service, oauth *oauth2.Config, exchange ExchangeFunc, appUR
 }
 
 // safeReturnTo keeps only same-site relative paths; anything else becomes "/".
-// A leading "/" already rules out schemes like https: and javascript:.
+// A leading "/" already rules out schemes like https: and javascript:. Control
+// characters and invalid UTF-8 don't belong in an address unless encoded.
 func safeReturnTo(s string) string {
+	if !utf8.ValidString(s) || strings.ContainsFunc(s, unicode.IsControl) {
+		return "/"
+	}
 	if len(s) == 0 || s[0] != '/' || (len(s) > 1 && (s[1] == '/' || s[1] == '\\')) {
 		return "/"
 	}
@@ -70,11 +76,26 @@ func (h *Handler) Login(c fiber.Ctx) error {
 // signInFailed sends the visitor back to path on the site, which says that
 // sign-in didn't work. The cause is only logged.
 func (h *Handler) signInFailed(c fiber.Ctx, path string) error {
+	return h.signInStopped(c, path, "failed")
+}
+
+// loginBusy and callbackBusy answer for Login and Callback over their limit.
+func (h *Handler) loginBusy(c fiber.Ctx) error {
+	return h.signInStopped(c, safeReturnTo(c.Query("return_to")), "busy")
+}
+
+func (h *Handler) callbackBusy(c fiber.Ctx) error {
+	h.clearCookie(c, stateCookie, "/api/v1/auth")
+	return h.signInStopped(c, safeReturnTo(signInState(c).Get("r")), "busy")
+}
+
+// signInStopped sends the visitor back to path on the site, which shows why.
+func (h *Handler) signInStopped(c fiber.Ctx, path, why string) error {
 	path, fragment, hasFragment := strings.Cut(path, "#")
 	if strings.Contains(path, "?") {
-		path += "&signin=failed"
+		path += "&signin=" + why
 	} else {
-		path += "?signin=failed"
+		path += "?signin=" + why
 	}
 	if hasFragment {
 		path += "#" + fragment
@@ -82,11 +103,21 @@ func (h *Handler) signInFailed(c fiber.Ctx, path string) error {
 	return c.Redirect().Status(fiber.StatusFound).To(h.appURL + path)
 }
 
+// signInState returns what Login put in the cookie, or nil if this callback
+// doesn't belong to it.
+func signInState(c fiber.Ctx) url.Values {
+	cv, err := url.ParseQuery(c.Cookies(stateCookie))
+	if err != nil || cv.Get("s") == "" || cv.Get("s") != c.Query("state") {
+		return nil
+	}
+	return cv
+}
+
 func (h *Handler) Callback(c fiber.Ctx) error {
 	h.clearCookie(c, stateCookie, "/api/v1/auth")
 
-	cv, err := url.ParseQuery(c.Cookies(stateCookie))
-	if err != nil || cv.Get("s") == "" || cv.Get("s") != c.Query("state") {
+	cv := signInState(c)
+	if cv == nil {
 		log.Print("google callback: state missing, wrong or expired")
 		return h.signInFailed(c, "/")
 	}

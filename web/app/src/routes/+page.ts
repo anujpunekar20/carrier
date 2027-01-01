@@ -1,3 +1,4 @@
+import { error } from '@sveltejs/kit';
 import { listJobs } from '$lib/api';
 import type { ListJobsParams } from '$lib/types';
 import type { PageLoad } from './$types';
@@ -23,6 +24,10 @@ export const load: PageLoad = async ({ url, fetch, parent }) => {
 		limit: 20
 	};
 	const { senior, ...rest } = params;
-	const result = await listJobs({ ...rest, hide_senior: senior !== 'show' }, fetch);
+	// SvelteKit answers any other kind of error by looking for a new deployment, and may then open
+	// this page even if the visitor has gone elsewhere.
+	const result = await listJobs({ ...rest, hide_senior: senior !== 'show' }, fetch, url).catch(
+		(e) => error(e.status ?? 503, e.message)
+	);
 	return { result, params };
 };

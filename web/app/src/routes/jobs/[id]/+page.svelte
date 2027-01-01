@@ -4,7 +4,7 @@
 	import StatusSelect from '$lib/components/StatusSelect.svelte';
 	import NotesEditor from '$lib/components/NotesEditor.svelte';
 	import { applicationOf } from '$lib/types';
-	import { saveApplication, deleteApplication, signInHref } from '$lib/api';
+	import { saveApplication, deleteApplication, failure, signInHref } from '$lib/api';
 	import { page } from '$app/state';
 	import type { PageData } from './$types';
 
@@ -20,8 +20,8 @@
 		error = '';
 		try {
 			app = await saveApplication(data.job.id, {});
-		} catch {
-			error = 'Failed to save';
+		} catch (e) {
+			error = failure(e, 'Failed to save');
 		}
 		busy = false;
 	}
@@ -33,8 +33,8 @@
 		try {
 			await deleteApplication(data.job.id);
 			app = undefined;
-		} catch {
-			error = 'Failed to remove';
+		} catch (e) {
+			error = failure(e, 'Failed to remove');
 		}
 		busy = false;
 	}

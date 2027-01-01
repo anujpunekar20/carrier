@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Application } from '$lib/types';
-	import { saveApplication } from '$lib/api';
+	import { failure, saveApplication } from '$lib/api';
 
 	let {
 		jobId,
@@ -15,14 +15,17 @@
 
 	async function handleSave() {
 		saving = true;
+		message = '';
 		try {
 			onchange(await saveApplication(jobId, { notes }));
 			message = 'Saved';
-		} catch {
-			message = 'Failed to save';
+		} catch (e) {
+			message = failure(e, 'Failed to save');
 		}
 		saving = false;
-		setTimeout(() => (message = ''), 2000);
+		setTimeout(() => {
+			if (message === 'Saved') message = ''; // an error stays until the next try
+		}, 2000);
 	}
 </script>
 

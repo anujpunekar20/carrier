@@ -12,44 +12,164 @@ const BASE = '/api/v1';
 
 type Fetch = typeof fetch;
 
-async function request<T>(fetchFn: Fetch, path: string, init?: RequestInit): Promise<T> {
-	let res: Response;
-	try {
-		res = await fetchFn(`${BASE}${path}`, init);
-	} catch (e) {
-		throw new Error(`Network error: ${e instanceof Error ? e.message : String(e)}`, { cause: e });
-	}
-	if (!res.ok) {
-		const body = await res.json().catch(() => ({ error: res.statusText }));
-		// statusText is empty over HTTP/2
-		const message = body.error || res.statusText || `Request failed (${res.status})`;
-		throw Object.assign(new Error(message), { status: res.status });
-	}
+const ANSWER_MS = 4_000; // a GET without an answer for this long shows the "waking up" line
+const LIMIT_MS = 90_000;
+const MAX_DELAY_MS = 8_000;
+
+const FAILED = "Carrier isn't responding. Please try again in a few minutes.";
+const ASLEEP = 'Carrier was asleep. Please try again in a minute.';
+const OFFLINE = "You're offline. Check your connection and try again.";
+
+/** Has a status if Carrier answered. Without one, the message is a sentence for the visitor. */
+type RequestError = Error & { status?: number };
+
+/** A GET that has no answer yet. */
+interface Wait {
+	page?: string; // the page that needs it; none if every page does
+	slow: boolean;
+	abort: AbortController;
+	tryNow?: () => void; // ends the pause between two tries
+}
+
+const waits = new Set<Wait>();
+let current: string | undefined; // the page the visitor is on or going to
+let showWaking: (on: boolean) => void = () => {};
+let shown = false;
+
+const pageKey = (url: URL) => url.pathname + url.search;
+
+// SvelteKit preloads a page when its link is hovered: nobody asked for that one yet.
+const isPreload = (w: Wait) => !!w.page && !!current && w.page !== current;
+
+function updateLine() {
+	const on = [...waits].some((w) => w.slow && !isPreload(w));
+	if (on !== shown) showWaking((shown = on));
+}
+
+/** Calls show now and whenever the "waking up" line should appear or go away. */
+export function onWaking(show: (on: boolean) => void) {
+	showWaking = show;
+	show(shown);
+}
+
+/** Tells waiting GETs where the visitor is going. Those for other pages stop. */
+export function goTo(url: URL) {
+	if (pageKey(url) === current) return;
+	current = pageKey(url);
+	for (const w of waits) if (isPreload(w)) w.abort.abort();
+	updateLine();
+}
+
+function pause(ms: number, w: Wait): Promise<void> {
+	return new Promise((resolve, reject) => {
+		const timer = setTimeout(resolve, ms);
+		w.tryNow = () => {
+			clearTimeout(timer);
+			resolve();
+		};
+		w.abort.signal.onabort = () => {
+			clearTimeout(timer);
+			reject(w.abort.signal.reason);
+		};
+	});
+}
+
+/** Carrier answered one GET, so the others needn't finish their pause. */
+function answered() {
+	for (const w of waits) w.tryNow?.();
+}
+
+const noAnswer = (message: string, cause?: unknown) =>
+	new Error(navigator.onLine === false ? OFFLINE : message, { cause });
+
+/** One try. Only errors that Carrier itself answered with have a status. */
+async function send<T>(fetchFn: Fetch, path: string, init: RequestInit): Promise<T> {
+	const res = await fetchFn(`${BASE}${path}`, init);
 	if (res.status === 204) return undefined as T;
-	return res.json();
+	if (res.ok) return res.json();
+	const body = await res.json().catch(() => null);
+	const ours = typeof body?.error === 'string';
+	if (!ours && [502, 503, 504].includes(res.status)) throw new Error(`host sent ${res.status}`);
+	// statusText is empty over HTTP/2
+	const message = (ours && body.error) || res.statusText || `Request failed (${res.status})`;
+	throw Object.assign(new Error(message), { status: res.status });
+}
+
+/** The free host stops an idle server and takes up to a minute to start it, so a GET waits. */
+async function get<T>(fetchFn: Fetch, path: string, page?: URL | string): Promise<T> {
+	const abort = new AbortController();
+	const { signal } = abort;
+	const wait: Wait = { page: page instanceof URL ? pageKey(page) : page, slow: false, abort };
+	const markSlow = () => {
+		wait.slow = true;
+		updateLine();
+	};
+	waits.add(wait);
+	const slow = setTimeout(markSlow, ANSWER_MS);
+	const limit = setTimeout(() => abort.abort(noAnswer(FAILED)), LIMIT_MS);
+	try {
+		for (let delay = 1_000; ; delay = Math.min(delay * 2, MAX_DELAY_MS)) {
+			try {
+				const result = await send<T>(fetchFn, path, { signal });
+				answered();
+				return result;
+			} catch (e) {
+				signal.throwIfAborted();
+				if ((e as RequestError).status) {
+					answered();
+					throw e;
+				}
+				// a click on a preloaded link that failed loads the page again
+				if (navigator.onLine === false || isPreload(wait)) throw noAnswer(FAILED, e);
+			}
+			markSlow();
+			await pause(delay, wait);
+		}
+	} finally {
+		clearTimeout(slow);
+		clearTimeout(limit);
+		waits.delete(wait);
+		updateLine();
+	}
+}
+
+/** Never retried: the first try may have worked. Its failure still wakes the server. */
+async function write<T>(path: string, init: RequestInit): Promise<T> {
+	try {
+		return await send<T>(fetch, path, init);
+	} catch (e) {
+		throw (e as RequestError).status ? e : noAnswer(ASLEEP, e);
+	}
+}
+
+/** What to show when a write fails: fallback, unless Carrier gave no answer. */
+export function failure(e: unknown, fallback: string): string {
+	const { status, message } = e as RequestError;
+	return status ? fallback : message;
 }
 
 export function listJobs(
 	params: ListJobsParams = {},
-	fetchFn: Fetch = fetch
+	fetchFn: Fetch = fetch,
+	page?: URL
 ): Promise<ListJobsResult> {
 	const q = new URLSearchParams();
 	for (const [k, v] of Object.entries(params)) {
 		if (v !== undefined && v !== '') q.set(k, String(v));
 	}
 	const qs = q.toString();
-	return request<ListJobsResult>(fetchFn, `/jobs/list${qs ? `?${qs}` : ''}`);
+	return get<ListJobsResult>(fetchFn, `/jobs/list${qs ? `?${qs}` : ''}`, page);
 }
 
-export function getJob(id: number, fetchFn: Fetch = fetch): Promise<Job> {
-	return request<Job>(fetchFn, `/jobs/${id}`);
+export function getJob(id: number, fetchFn: Fetch = fetch, page?: URL): Promise<Job> {
+	return get<Job>(fetchFn, `/jobs/${id}`, page);
 }
 
 export function saveApplication(
 	id: number,
 	body: { status?: AppStatus; notes?: string }
 ): Promise<Application> {
-	return request<Application>(fetch, `/jobs/${id}/application`, {
+	return write<Application>(`/jobs/${id}/application`, {
 		method: 'PUT',
 		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify(body)
@@ -57,20 +177,20 @@ export function saveApplication(
 }
 
 export function deleteApplication(id: number): Promise<void> {
-	return request<void>(fetch, `/jobs/${id}/application`, { method: 'DELETE' });
+	return write<void>(`/jobs/${id}/application`, { method: 'DELETE' });
 }
 
-function nullIf404(e: Error & { status?: number }): null {
-	if (e.status === 404) return null;
+const nullIf = (status: number) => (e: RequestError) => {
+	if (e.status === status) return null;
 	throw e;
-}
+};
 
-export function getResume(fetchFn: Fetch = fetch): Promise<Resume | null> {
-	return request<Resume>(fetchFn, '/resume').catch(nullIf404);
+export function getResume(fetchFn: Fetch = fetch, page?: URL): Promise<Resume | null> {
+	return get<Resume>(fetchFn, '/resume', page).catch(nullIf(404));
 }
 
 export function saveResume(text: string): Promise<Resume> {
-	return request<Resume>(fetch, '/resume', {
+	return write<Resume>('/resume', {
 		method: 'PUT',
 		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({ text })
@@ -79,18 +199,25 @@ export function saveResume(text: string): Promise<Resume> {
 
 /** Succeeds if the resume is already gone. */
 export async function deleteResume(): Promise<void> {
-	await request<void>(fetch, '/resume', { method: 'DELETE' }).catch(nullIf404);
+	await write<void>('/resume', { method: 'DELETE' }).catch(nullIf(404));
 }
 
-export async function me(fetchFn: Fetch = fetch): Promise<User | null> {
-	const res = await fetchFn(`${BASE}/auth/me`);
-	if (res.status === 401) return null;
-	if (!res.ok) throw new Error(res.statusText);
-	return res.json();
+export function me(fetchFn: Fetch = fetch): Promise<User | null> {
+	return get<User>(fetchFn, '/auth/me').catch(nullIf(401));
+}
+
+/**
+ * Resolves once the server answers, even with an error. Rejects if it never does, or with an
+ * AbortError if the visitor goes elsewhere.
+ */
+export async function wake(): Promise<void> {
+	await get(fetch, '/auth/me', current).catch((e: RequestError) => {
+		if (!e.status) throw e;
+	});
 }
 
 export function logout(): Promise<void> {
-	return request<void>(fetch, '/auth/logout', { method: 'POST' });
+	return write<void>('/auth/logout', { method: 'POST' });
 }
 
 export function signInHref(url: URL): string {

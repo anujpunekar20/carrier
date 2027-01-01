@@ -21,8 +21,9 @@
 <div
 	class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition hover:border-blue-300 hover:shadow-md"
 >
-	<div class="flex items-start justify-between gap-4">
-		<a href="/jobs/{job.id}" class="block min-w-0 flex-1">
+	<!-- wraps when a long error next to the button would push the title out -->
+	<div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+		<a href="/jobs/{job.id}" class="block min-w-0 flex-1 basis-24">
 			<h2 class="truncate text-base font-semibold text-gray-900">{job.title}</h2>
 			<p class="mt-0.5 text-sm text-gray-500">
 				{job.company}{#if job.location}

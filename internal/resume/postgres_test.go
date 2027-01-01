@@ -3,12 +3,14 @@ package resume_test
 import (
 	"context"
 	"errors"
+	"net/http"
 	"strconv"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	entsql "entgo.io/ent/dialect/sql"
+	"github.com/anujpunekar20/carrier/internal/auth"
 	"github.com/anujpunekar20/carrier/internal/ent"
 	"github.com/anujpunekar20/carrier/internal/ent/dailyusage"
 	"github.com/anujpunekar20/carrier/internal/resume"
@@ -96,6 +98,65 @@ func TestResumePostgres(t *testing.T) {
 		attest.True(t, <-blocked)
 		attest.Ok(t, <-deleted)
 		attest.Equal(t, client.Resume.Query().CountX(t.Context()), 0)
+	})
+
+	// Someone deletes the account while a save waits for its embedding.
+	t.Run("AccountDeletedDuringSave", func(t *testing.T) {
+		client := testutil.NewPostgres(t)
+		f := &fakeEmbed{}
+		app := newApp(client, f.embed)
+		uid, cookie := login(t, client, "a")
+		other, otherCookie := login(t, client, "b")
+		for _, c := range []string{cookie, otherCookie} {
+			status, _ := put(t, app, c, "old")
+			attest.Equal(t, status, http.StatusOK)
+		}
+		var inTransaction bool
+		f.during = func() {
+			inTransaction = activity(t.Context(), client, "state LIKE 'idle in transaction%'")
+			attest.Ok(t, auth.NewService(client).DeleteUser(t.Context(), uid))
+		}
+
+		status, _ := put(t, app, cookie, "slow")
+
+		attest.Equal(t, status, http.StatusConflict)
+		attest.False(t, inTransaction) // the wait holds no locks
+		attest.Equal(t, client.Resume.Query().OnlyX(t.Context()).UserID, other)
+		attest.Equal(t, client.User.Query().OnlyX(t.Context()).ID, other)
+		// The daily count outlives the account.
+		day := time.Now().UTC().Format(time.DateOnly)
+		attest.Equal(t, usage(t, client)[day+" "+account("a")], 2)
+	})
+
+	// Without a fixed order of locks, some of these would end in a deadlock.
+	t.Run("AccountDeletedDuringSaves", func(t *testing.T) {
+		client := testutil.NewPostgres(t)
+		svc := resume.NewService(client, func(context.Context, voyage.InputType, []string) ([][]float32, error) {
+			return [][]float32{make([]float32, voyage.Dimensions)}, nil
+		})
+		for round := range 20 {
+			uid, _ := login(t, client, strconv.Itoa(round))
+			_, err := svc.Save(t.Context(), uid, "old")
+			attest.Ok(t, err)
+			errs := make(chan error, 8)
+			for i := range cap(errs) {
+				go func() {
+					var err error
+					if i%4 == 3 {
+						time.Sleep(time.Duration(round) * 500 * time.Microsecond)
+						err = auth.NewService(client).DeleteUser(t.Context(), uid)
+					} else {
+						_, err = svc.Save(t.Context(), uid, strconv.Itoa(i))
+					}
+					errs <- err
+				}()
+			}
+			for range cap(errs) {
+				err := <-errs
+				attest.True(t, err == nil || errors.Is(err, resume.ErrSuperseded), attest.Sprint(err))
+			}
+			attest.Equal(t, client.Resume.Query().CountX(t.Context()), 0)
+		}
 	})
 
 	// Twenty saves at once. Before the first one of a day there are no rows to lock.
@@ -200,21 +261,24 @@ func TestResumePostgres(t *testing.T) {
 // a lock before ctx ended.
 func waitForLock(ctx context.Context, client *ent.Client) bool {
 	for ctx.Err() == nil {
-		waiting, err := client.User.Query().
-			Where(func(s *entsql.Selector) {
-				s.Where(entsql.ExprP(`EXISTS (
-					SELECT 1 FROM pg_stat_activity
-					WHERE datname = current_database() AND wait_event_type = 'Lock'
-				)`))
-			}).
-			Exist(ctx)
-		if err != nil {
-			return false
-		}
-		if waiting {
+		if activity(ctx, client, "wait_event_type = 'Lock'") {
 			return true
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
 	return false
+}
+
+// activity reports whether a connection to the test's database matches where. It
+// needs a user in the database.
+func activity(ctx context.Context, client *ent.Client, where string) bool {
+	found, err := client.User.Query().
+		Where(func(s *entsql.Selector) {
+			s.Where(entsql.ExprP(`EXISTS (
+				SELECT 1 FROM pg_stat_activity
+				WHERE datname = current_database() AND ` + where + `
+			)`))
+		}).
+		Exist(ctx)
+	return err == nil && found
 }

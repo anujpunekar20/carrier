@@ -1,13 +1,16 @@
 package auth
 
 import (
+	"errors"
 	"log"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/anujpunekar20/carrier/internal/ent"
 	"github.com/anujpunekar20/carrier/internal/middleware"
 	"github.com/gofiber/fiber/v3"
 	"golang.org/x/oauth2"
@@ -113,6 +116,27 @@ func signInState(c fiber.Ctx) url.Values {
 	return cv
 }
 
+// oauthErrors are all the codes OAuth has for a failed exchange (RFC 6749, 5.2).
+var oauthErrors = []string{
+	"invalid_request",
+	"invalid_client",
+	"invalid_grant",
+	"unauthorized_client",
+	"unsupported_grant_type",
+	"invalid_scope",
+}
+
+// logExchange logs OAuth's code if Google sent one: it tells a wrong client
+// secret from an expired sign-in. Anything else Google sent could be private.
+func logExchange(c fiber.Ctx, err error) {
+	var re *oauth2.RetrieveError
+	if errors.As(err, &re) && slices.Contains(oauthErrors, re.ErrorCode) {
+		log.Print("google exchange: " + re.ErrorCode)
+		return
+	}
+	middleware.LogError(c.Context(), "google exchange", err)
+}
+
 func (h *Handler) Callback(c fiber.Ctx) error {
 	h.clearCookie(c, stateCookie, "/api/v1/auth")
 
@@ -123,18 +147,18 @@ func (h *Handler) Callback(c fiber.Ctx) error {
 	}
 	back := safeReturnTo(cv.Get("r"))
 
-	switch reason := c.Query("error"); reason {
+	switch c.Query("error") {
 	case "":
 	case "access_denied": // the visitor cancelled
 		return c.Redirect().Status(fiber.StatusFound).To(h.appURL + back)
 	default:
-		log.Printf("google callback: %q", reason)
+		log.Print("google callback: Google reported an error")
 		return h.signInFailed(c, back)
 	}
 
 	claims, err := h.exchange(c.Context(), c.Query("code"), cv.Get("v"))
 	if err != nil {
-		log.Printf("google exchange: %v", err)
+		logExchange(c, err)
 		return h.signInFailed(c, back)
 	}
 	if !claims.EmailVerified {
@@ -179,8 +203,25 @@ func (h *Handler) Logout(c fiber.Ctx) error {
 func (h *Handler) Me(c fiber.Ctx) error {
 	id, _ := CurrentUserID(c)
 	u, err := h.svc.GetUser(c.Context(), id)
+	if ent.IsNotFound(err) { // deleted since the session was checked
+		return signInRequired(c)
+	}
 	if err != nil {
 		return err
 	}
 	return c.JSON(fiber.Map{"id": u.ID, "email": u.Email, "name": u.Name})
+}
+
+// DeleteMe deletes the account and everything in it. The page says which account
+// it shows: another tab may have signed in to a different one since.
+func (h *Handler) DeleteMe(c fiber.Ctx) error {
+	id, _ := CurrentUserID(c)
+	if fiber.Query[int](c, "id") != id {
+		return c.Status(fiber.StatusConflict).JSON(fiber.Map{"error": "signed in with another account"})
+	}
+	if err := h.svc.DeleteUser(c.Context(), id); err != nil {
+		return err
+	}
+	h.clearCookie(c, SessionCookie, "/")
+	return c.SendStatus(fiber.StatusNoContent)
 }

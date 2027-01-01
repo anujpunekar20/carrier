@@ -18,12 +18,18 @@
 		!!navigating.to && navigating.to.url.pathname !== navigating.from?.url.pathname
 	);
 
+	// Before the page knows that the visitor is signed out, but not once there is a new account: the
+	// state comes back with the Back button.
+	const accountDeleted = $derived(
+		page.state.deletedUser && (!data.user || data.user.id === page.state.deletedUser)
+	);
+
 	// Each page's code comes from the same server, and SvelteKit doesn't retry it. Get it all while
 	// the server is awake, so that only data has to wait. A new page belongs in this list.
 	onMount(() => {
 		document.getElementById('loading')?.remove();
 
-		for (const path of ['/', '/jobs/1', '/resume']) preloadCode(path).catch(() => {});
+		for (const path of ['/', '/jobs/1', '/resume', '/account']) preloadCode(path).catch(() => {});
 
 		// Later, because screen readers announce only what appears in a status area they know.
 		if (signInProblem) setTimeout(() => (problem = signInProblem), 100);
@@ -85,7 +91,10 @@
 		{#if data.user}
 			<div class="flex min-w-0 items-center gap-3 text-sm text-gray-700">
 				<a href="/resume" class="font-medium hover:text-gray-900 hover:underline">Resume</a>
-				<span class="truncate">{data.user.name || data.user.email}</span>
+				<a href="/account" class="truncate hover:text-gray-900 hover:underline">
+					<span class="sr-only">Account:</span>
+					{data.user.name || data.user.email}
+				</a>
 				<button
 					onclick={signOut}
 					class="shrink-0 rounded-lg border border-gray-300 px-3 py-1 text-xs font-medium hover:bg-gray-50"
@@ -127,12 +136,12 @@
 		role="status"
 		class="pointer-events-none fixed inset-x-4 bottom-[calc(var(--bottom)+1rem)] z-10"
 	>
-		{#if waking || problem}
+		{#if waking || problem || accountDeleted}
 			<p
 				id="line"
 				class="mx-auto w-fit rounded-lg bg-gray-900 px-4 py-2 text-sm text-white shadow-lg"
 			>
-				{waking ? WAKING : problem}
+				{waking ? WAKING : problem || 'Your account is deleted.'}
 			</p>
 		{/if}
 	</div>

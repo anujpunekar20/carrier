@@ -24,6 +24,7 @@ func RegisterRoutes(api fiber.Router, h *Handler) {
 	g := api.Group("/auth")
 	g.Post("/logout", h.Logout)
 	g.Get("/me", RequireUser, h.Me)
+	g.Delete("/me", RequireUser, h.DeleteMe)
 }
 
 func signInLimit() fiber.Handler {

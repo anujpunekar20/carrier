@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	entsql "entgo.io/ent/dialect/sql"
 	"github.com/anujpunekar20/carrier/internal/database"
 	"github.com/anujpunekar20/carrier/internal/ent"
 	"github.com/anujpunekar20/carrier/internal/testutil"
@@ -87,6 +88,65 @@ func TestPostgres(t *testing.T) {
 		).Scan(&indexes))
 		attest.Equal(t, indexes, 1)
 		attest.Ok(t, database.CheckSchema(ctx, client))
+	})
+
+	// Databases made before accounts could be deleted have this constraint without
+	// the cascade.
+	t.Run("MigrateAddsCascade", func(t *testing.T) {
+		client, db := openRaw(t)
+		ctx := t.Context()
+		attest.Ok(t, database.Migrate(ctx, client))
+		execSQL(t, db,
+			"ALTER TABLE applications DROP CONSTRAINT applications_users_applications",
+			`ALTER TABLE applications ADD CONSTRAINT applications_users_applications
+				FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE NO ACTION`,
+			`INSERT INTO jobs (id, title, company, url, source, scraped_at)
+				OVERRIDING SYSTEM VALUE VALUES (1, 'Go Engineer', 'Acme', 'https://example.com/1', 'test', now())`,
+			`INSERT INTO users (id, email, created_at)
+				OVERRIDING SYSTEM VALUE VALUES (1, 'a@x.com', now()), (2, 'b@x.com', now())`,
+			`INSERT INTO applications (user_id, job_id, status, created_at, updated_at)
+				VALUES (1, 1, 'saved', now(), now()), (2, 1, 'saved', now(), now())`,
+		)
+		_, err := db.ExecContext(ctx, "DELETE FROM users WHERE id = 1")
+		attest.Error(t, err) // the old constraint refuses
+
+		attest.Ok(t, database.Migrate(ctx, client))
+
+		execSQL(t, db, "DELETE FROM users WHERE id = 1")
+		attest.Equal(t, client.Application.Query().OnlyX(ctx).UserID, 2)
+		var plan bytes.Buffer
+		attest.Ok(t, client.Schema.WriteTo(ctx, &plan))
+		attest.False(t, strings.Contains(plan.String(), "ALTER"), attest.Sprintf("plan: %s", plan.String()))
+	})
+
+	// The limits must not reach a migration, which may take longer, nor stay off
+	// after it.
+	t.Run("TimeLimits", func(t *testing.T) {
+		client, db := openRaw(t)
+		ctx := t.Context()
+		execSQL(t, db,
+			"CREATE TABLE seen (statement text, lock text, tag text)",
+			`CREATE FUNCTION note() RETURNS event_trigger LANGUAGE plpgsql AS $$ BEGIN
+				INSERT INTO seen VALUES (current_setting('statement_timeout'), current_setting('lock_timeout'), tg_tag);
+			END $$`,
+			"CREATE EVENT TRIGGER note ON ddl_command_start EXECUTE FUNCTION note()",
+		)
+		attest.Ok(t, database.Migrate(ctx, client))
+		var statement, lock string
+		attest.Ok(t, db.QueryRowContext(ctx,
+			"SELECT string_agg(DISTINCT statement, ','), string_agg(DISTINCT lock, ',') FROM seen WHERE tag = 'CREATE TABLE'",
+		).Scan(&statement, &lock))
+		attest.Equal(t, statement, "0")
+		attest.Equal(t, lock, "30s")
+
+		client.User.Create().SetEmail("a@x.com").ExecX(ctx)
+		attest.True(t, client.User.Query().
+			Where(func(s *entsql.Selector) {
+				s.Where(entsql.ExprP(`current_setting('statement_timeout') = '30s'
+					AND current_setting('idle_in_transaction_session_timeout') = '10s'
+					AND current_setting('lock_timeout') = '0'`))
+			}).
+			ExistX(ctx))
 	})
 
 	t.Run("CheckSchemaEmptyDatabase", func(t *testing.T) {

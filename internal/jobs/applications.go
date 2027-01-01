@@ -16,6 +16,7 @@ type ApplicationInput struct {
 // UpsertApplication creates or updates the user's application for a job.
 // The create builder carries the values, so ent's create-time validators
 // (notes length, status enum) run on both the insert and the conflict path.
+// A constraint error means that the user no longer exists.
 func (s *Service) UpsertApplication(
 	ctx context.Context,
 	userID, jobID int,
@@ -47,6 +48,12 @@ func (s *Service) UpsertApplication(
 			u.UpdateUpdatedAt()
 		}).
 		ID(ctx)
+	if ent.IsConstraintError(err) {
+		// The job or the user was deleted since. If it was the job, say so.
+		if _, err := s.db.Job.Get(ctx, jobID); err != nil {
+			return nil, err
+		}
+	}
 	if err != nil {
 		return nil, err
 	}

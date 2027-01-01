@@ -7,8 +7,11 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -23,6 +26,20 @@ func newApp() *fiber.App {
 	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
 	middleware.Register(app, "http://localhost:5173")
 	return app
+}
+
+// captureLog returns what is logged until the test ends.
+func captureLog(t *testing.T) *bytes.Buffer {
+	t.Helper()
+	var logged bytes.Buffer
+	output, flags := log.Writer(), log.Flags()
+	log.SetOutput(&logged)
+	log.SetFlags(0)
+	t.Cleanup(func() {
+		log.SetOutput(output)
+		log.SetFlags(flags)
+	})
+	return &logged
 }
 
 func TestLogError(t *testing.T) {
@@ -60,14 +77,7 @@ func TestLogError(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			var logged bytes.Buffer
-			output, flags := log.Writer(), log.Flags()
-			log.SetOutput(&logged)
-			log.SetFlags(0)
-			t.Cleanup(func() {
-				log.SetOutput(output)
-				log.SetFlags(flags)
-			})
+			logged := captureLog(t)
 
 			middleware.LogError(tc.ctx, "save resume", tc.err)
 
@@ -101,6 +111,93 @@ func TestErrorHandler(t *testing.T) {
 		defer resp.Body.Close() //nolint:errcheck
 		attest.Equal(t, resp.StatusCode, http.StatusInternalServerError)
 	})
+
+	t.Run("Logs", func(t *testing.T) {
+		for name, tc := range map[string]struct {
+			handler fiber.Handler
+			want    string
+		}{
+			"Error": {
+				func(fiber.Ctx) error { return errors.New("private text") },
+				"GET /jobs/:id: *errors.errorString\n",
+			},
+			"Database": {
+				func(fiber.Ctx) error { return &pq.Error{Code: "22P02", Message: "private text"} },
+				"GET /jobs/:id: SQLSTATE 22P02\n",
+			},
+			"Panic":       {func(fiber.Ctx) error { panic("private text") }, "GET /jobs/:id: *errors.errorString\n"},
+			"FiberError":  {func(fiber.Ctx) error { return fiber.ErrTeapot }, ""},
+			"VisitorLeft": {func(fiber.Ctx) error { return context.Canceled }, ""},
+			"LoggedAlready": {
+				func(c fiber.Ctx) error {
+					middleware.LogError(c.Context(), "get job", errors.New("private text"))
+					return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "internal server error"})
+				},
+				"get job: *errors.errorString\n",
+			},
+		} {
+			t.Run(name, func(t *testing.T) {
+				app := newApp()
+				app.Get("/jobs/:id", tc.handler)
+				logged := captureLog(t)
+				testutil.Do(t, app, http.MethodGet, "/jobs/private?q=private", nil)
+				attest.Equal(t, logged.String(), tc.want)
+			})
+		}
+	})
+}
+
+// The path is the visitor's own text: nothing in it may start a new line, or
+// control a terminal. The query can hold a search, or Google's code and state.
+func TestRequestLog(t *testing.T) {
+	read, write, err := os.Pipe()
+	attest.Ok(t, err)
+	stdout := os.Stdout
+	os.Stdout = write
+	t.Cleanup(func() { os.Stdout = stdout })
+
+	app := newApp()
+	app.Get("/boom", func(fiber.Ctx) error { return errors.New("private text") })
+	address := strings.TrimPrefix(testutil.Listen(t, app), "http://")
+	send := func(target string) {
+		t.Helper()
+		conn, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", address)
+		attest.Ok(t, err)
+		defer func() { _ = conn.Close() }()
+		_, err = fmt.Fprintf(conn, "GET %s HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n", target)
+		attest.Ok(t, err)
+		_, err = io.Copy(io.Discard, conn)
+		attest.Ok(t, err)
+	}
+
+	send("/boom?q=private&code=private&state=private")
+	send("/a%0Ab%3Fc#d?q=private")
+	send("http://host.test/other?q=private")
+	send("/a\u0085b\u009bc\u2028d\xffe")
+	for c := range byte(0x80) {
+		if c < ' ' || c == 0x7f {
+			send("/a" + string(c) + "fake")
+		}
+	}
+
+	attest.Ok(t, write.Close())
+	logged, err := io.ReadAll(read)
+	attest.Ok(t, err)
+	lines := strings.Split(strings.TrimSuffix(string(logged), "\n"), "\n")
+	attest.Equal(t, len(lines), 4+33)
+	for i, line := range lines {
+		want := `\d{3} - .* GET /a?` // a bad address isn't logged, or only up to the \n
+		if i < 4 {
+			want = []string{
+				`500 - .* GET /boom`,
+				`404 - .* GET /a%0Ab%3Fc`,
+				`404 - .* GET /other`,
+				`404 - .* GET /a\\u0085b\\u009bc\\u2028d\\xffe`,
+			}[i]
+		}
+		line, want := line, `^\[\d\d:\d\d:\d\d\] 127\.0\.0\.1 `+want+`$`
+		attest.True(t, regexp.MustCompile(want).MatchString(line), attest.Sprintf("%q, want %s", line, want))
+	}
 }
 
 func TestValidText(t *testing.T) {

@@ -2,6 +2,7 @@ package jobs_test
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"io"
 	"log"
@@ -372,6 +373,46 @@ func TestJobHandlers(t *testing.T) {
 			code, _ := put(t, app, ck, "abc", map[string]any{})
 			attest.Equal(t, code, http.StatusBadRequest)
 		})
+	})
+
+	// The user or the job can be deleted while the request is under way.
+	t.Run("SaveApplication/DeletedMeanwhile", func(t *testing.T) {
+		for name, tc := range map[string]struct {
+			remove func(context.Context, *ent.Client)
+			status int
+			answer string
+		}{
+			"User": {
+				func(ctx context.Context, c *ent.Client) { c.User.Delete().ExecX(ctx) },
+				http.StatusUnauthorized,
+				`{"error":"sign in required"}`,
+			},
+			"Job": {
+				func(ctx context.Context, c *ent.Client) { c.Job.Delete().ExecX(ctx) },
+				http.StatusNotFound,
+				`{"error":"job not found"}`,
+			},
+		} {
+			t.Run(name, func(t *testing.T) {
+				app, client := setupApp(t)
+				_, cookie := login(t, client, "a")
+				j := seed(t, client, "Engineer", "Google", "NYC", "linkedin")
+				client.Application.Use(func(next ent.Mutator) ent.Mutator {
+					return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+						tc.remove(ctx, client)
+						return next.Mutate(ctx, m)
+					})
+				})
+
+				resp := testutil.DoAs(t, app, cookie, http.MethodPut, fmt.Sprintf("/api/v1/jobs/%d/application", j.ID), nil)
+
+				attest.Equal(t, resp.StatusCode, tc.status)
+				answer, err := io.ReadAll(resp.Body)
+				attest.Ok(t, err)
+				attest.Equal(t, string(answer), tc.answer)
+				attest.Equal(t, client.Application.Query().CountX(t.Context()), 0)
+			})
+		}
 	})
 
 	t.Run("SaveApplication/EmptyBody", func(t *testing.T) {

@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"time"
 
+	"ariga.io/atlas/sql/migrate"
 	"entgo.io/ent/dialect"
 	entsql "entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/schema"
@@ -33,10 +34,28 @@ func DSN(cfg config.Config) string {
 	return u.String()
 }
 
+// Limits for every connection, because requests have none of their own: a query
+// goes on after its visitor has left.
+const (
+	// Far more than the slowest queries need, a search and storing 100 embeddings.
+	// One that gets there is waiting for a lock.
+	statementTimeout = "30s"
+	// Transactions here only hold queries, never a call to Voyage. Shorter than
+	// statementTimeout: whoever waits for a transaction that hangs still gets its turn.
+	idleInTransactionTimeout = "10s"
+)
+
 // Open connects to Postgres, enables pgvector and wraps the connection in Ent.
 func Open(ctx context.Context, dsn string) (*ent.Client, error) {
 	// Parses the settings now, so a bad one isn't reported as a pgvector failure.
-	connector, err := pq.NewConnector(dsn)
+	cfg, err := pq.NewConfig(dsn)
+	if err != nil {
+		return nil, fmt.Errorf("invalid database settings: %w", withoutDSN(err))
+	}
+	cfg = cfg.Clone() // so that Runtime isn't nil
+	cfg.Runtime["statement_timeout"] = statementTimeout
+	cfg.Runtime["idle_in_transaction_session_timeout"] = idleInTransactionTimeout
+	connector, err := pq.NewConnectorConfig(cfg)
 	if err != nil {
 		return nil, fmt.Errorf("invalid database settings: %w", withoutDSN(err))
 	}
@@ -54,11 +73,25 @@ func Open(ctx context.Context, dsn string) (*ent.Client, error) {
 // index, foreign key or check, so ones an outdated copy doesn't know survive;
 // removing one is a manual SQL step. Changes to those it does know still apply.
 // Only the API calls it.
+//
+// A change may take as long as it needs, but waits at most 30 seconds for a table
+// that is in use; all changes are in one transaction, so none stays half done.
 func Migrate(ctx context.Context, client *ent.Client) error {
-	// The option replaces Ent's defaults, so every kind is listed.
-	return client.Schema.Create(ctx, schema.WithSkipChanges(
-		schema.DropColumn|schema.DropIndex|schema.DropForeignKey|schema.DropCheck,
-	))
+	return client.Schema.Create(
+		ctx,
+		// The option replaces Ent's defaults, so every kind is listed.
+		schema.WithSkipChanges(
+			schema.DropColumn|schema.DropIndex|schema.DropForeignKey|schema.DropCheck,
+		),
+		schema.WithApplyHook(func(next schema.Applier) schema.Applier {
+			return schema.ApplyFunc(func(ctx context.Context, tx dialect.ExecQuerier, plan *migrate.Plan) error {
+				if err := tx.Exec(ctx, "SET LOCAL statement_timeout = 0; SET LOCAL lock_timeout = '30s'", []any{}, nil); err != nil {
+					return err
+				}
+				return next.Apply(ctx, tx, plan)
+			})
+		}),
+	)
 }
 
 // CheckSchema reads one full row of the tables the scraper writes, so a missing

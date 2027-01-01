@@ -34,7 +34,7 @@ var (
 				Symbol:     "applications_users_applications",
 				Columns:    []*schema.Column{ApplicationsColumns[6]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
-				OnDelete:   schema.NoAction,
+				OnDelete:   schema.Cascade,
 			},
 		},
 		Indexes: []*schema.Index{

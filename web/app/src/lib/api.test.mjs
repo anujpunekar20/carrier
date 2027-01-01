@@ -157,6 +157,10 @@ test('failure: the fallback, or a sentence that says more', () => {
 	assert.equal(failure(error('job not found', 404), 'Failed'), 'Failed');
 	assert.equal(failure(error(WRONG, 500), 'Failed'), 'Failed');
 	assert.equal(failure(error('Slow down.', 429), 'Failed'), 'Slow down.');
+	assert.match(
+		failure(error('sign in required', 401), 'Failed'),
+		/^You're signed out\. Sign in again/
+	);
 	assert.equal(failure(error(OFFLINE), 'Failed'), OFFLINE);
 });
 

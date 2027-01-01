@@ -31,6 +31,12 @@ export interface Application {
 	job_id: number;
 }
 
+/** What Undo brings back. */
+export type Removed = Application & {
+	problem?: string; // why it isn't sure that it was removed, or why undo failed
+	gone?: boolean; // Carrier no longer has the job
+};
+
 export interface Resume {
 	text: string;
 	updated_at: string;

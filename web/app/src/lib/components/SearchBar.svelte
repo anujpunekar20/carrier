@@ -33,6 +33,7 @@
 		type="search"
 		bind:value={input}
 		oninput={() => (follow = false)}
+		maxlength="200"
 		placeholder="Search title, skill or company"
 		class="w-full rounded-lg border border-gray-300 px-4 py-2 text-sm focus:border-blue-500 focus:outline-none"
 	/>

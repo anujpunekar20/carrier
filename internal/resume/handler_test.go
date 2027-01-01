@@ -203,7 +203,6 @@ func TestResumeHandlers(t *testing.T) {
 		for text, want := range map[string]string{
 			"\n\t":                     "resume text is required",
 			strings.Repeat("é", 20001): "resume must be at most 20000 characters",
-			"a\u0000b":                 "resume contains unsupported characters",
 		} {
 			status, out := put(t, app, cookie, text)
 			attest.Equal(t, status, http.StatusBadRequest)

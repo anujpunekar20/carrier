@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -12,6 +13,11 @@ import (
 
 // maxSearchWords bounds the query a search builds; later words are ignored.
 const maxSearchWords = 10
+
+// The list doesn't show descriptions, so they never leave the database.
+var listColumns = slices.DeleteFunc(slices.Clone(job.Columns), func(column string) bool {
+	return column == job.FieldDescription || column == job.FieldDescriptionHTML
+})
 
 type Service struct {
 	db *ent.Client
@@ -64,7 +70,7 @@ type CreateJobInput struct {
 }
 
 func (s *Service) ListJobs(ctx context.Context, userID int, p ListJobsParams) (*ListJobsResult, error) {
-	if p.Limit <= 0 || p.Limit > 100 {
+	if p.Limit <= 0 || p.Limit > 50 {
 		p.Limit = 20
 	}
 	if p.Page <= 0 {
@@ -123,13 +129,14 @@ func (s *Service) ListJobs(ctx context.Context, userID int, p ListJobsParams) (*
 		return nil, err
 	}
 
+	// Any page after the last one is empty; min keeps a huge one from overflowing.
 	q = q.Order(order).
-		Offset((p.Page - 1) * p.Limit).
+		Offset(min(p.Page-1, total) * p.Limit).
 		Limit(p.Limit)
 	if userID != 0 {
 		q = q.WithApplications(forUser(userID))
 	}
-	jobs, err := q.All(ctx)
+	jobs, err := q.Select(listColumns...).All(ctx)
 	if err != nil {
 		return nil, err
 	}

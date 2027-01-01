@@ -6,9 +6,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	entsql "entgo.io/ent/dialect/sql"
 	"github.com/anujpunekar20/carrier/internal/ent"
@@ -83,6 +85,19 @@ func DoAs(t *testing.T, app *fiber.App, cookie, method, path string, body any) *
 	_ = resp.Body.Close()
 	resp.Body = io.NopCloser(bytes.NewReader(data))
 	return resp
+}
+
+// Listen serves app on a free port of 127.0.0.1 and returns its address. Unlike
+// with Do, the app sees a real connection, as it would from a proxy.
+func Listen(t *testing.T, app *fiber.App) string {
+	t.Helper()
+	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	go func() { _ = app.Listener(ln, fiber.ListenConfig{DisableStartupMessage: true}) }()
+	t.Cleanup(func() { _ = app.ShutdownWithTimeout(time.Second) })
+	return "http://" + ln.Addr().String()
 }
 
 // Decode decodes the response body into v.

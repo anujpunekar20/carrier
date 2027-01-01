@@ -20,6 +20,10 @@ type Config struct {
 	Port       string
 	// WebDir holds the built website; empty serves the API only.
 	WebDir string
+	// ClientIPHeader names the request header that holds the visitor's address,
+	// set by the proxy in front of the app. Name only one that the proxy always
+	// overwrites: visitors could fake any other. Empty uses the connection's address.
+	ClientIPHeader string
 
 	GoogleClientID     string
 	GoogleClientSecret string
@@ -45,6 +49,8 @@ func NewConfig(envFile string) (*Config, error) {
 		AppURL:     strings.TrimRight(os.Getenv("APP_URL"), "/"),
 		Port:       cmp.Or(os.Getenv("PORT"), "3000"),
 		WebDir:     os.Getenv("WEB_DIR"),
+
+		ClientIPHeader: os.Getenv("CLIENT_IP_HEADER"),
 
 		GoogleClientID:     os.Getenv("GOOGLE_CLIENT_ID"),
 		GoogleClientSecret: os.Getenv("GOOGLE_CLIENT_SECRET"),

@@ -6,6 +6,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -242,6 +243,25 @@ func TestJobHandlers(t *testing.T) {
 			attest.Equal(t, result.Page, 2)
 			attest.Equal(t, result.Limit, 2)
 		})
+	})
+
+	t.Run("ListJobs/SearchTextLimit", func(t *testing.T) {
+		app, client := setupApp(t)
+		seed(t, client, "Engineer", "Google", "NYC", "x")
+		for _, field := range []string{"q", "company", "location"} {
+			for text, want := range map[string]int{
+				strings.Repeat("語", 200): http.StatusOK,
+				strings.Repeat("語", 201): http.StatusBadRequest,
+			} {
+				resp := testutil.Do(t, app, http.MethodGet, "/api/v1/jobs/list?"+field+"="+url.QueryEscape(text), nil)
+				attest.Equal(t, resp.StatusCode, want, attest.Sprint(field))
+				if want == http.StatusBadRequest {
+					b, err := io.ReadAll(resp.Body)
+					attest.Ok(t, err)
+					attest.Equal(t, string(b), `{"error":"search text must be at most 200 characters"}`)
+				}
+			}
+		}
 	})
 
 	t.Run("GetJob", func(t *testing.T) {

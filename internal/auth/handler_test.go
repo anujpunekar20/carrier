@@ -2,6 +2,7 @@ package auth_test
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -49,8 +50,9 @@ func setupApp(t *testing.T, appURL string, claims auth.GoogleClaims, exchErr err
 	}
 	authSvc := auth.NewService(client)
 	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
-	app.Use(auth.Session(authSvc))
-	auth.RegisterRoutes(app.Group("/api/v1"), auth.NewHandler(authSvc, cfg, exch, appURL))
+	h := auth.NewHandler(authSvc, cfg, exch, appURL)
+	auth.RegisterSignIn(app.Group("/api/v1"), h)
+	auth.RegisterRoutes(app.Group("/api/v1", auth.Session(authSvc)), h)
 	return app, client, fx
 }
 
@@ -289,6 +291,66 @@ func TestAuthHandlers(t *testing.T) {
 		})
 	})
 
+	// Login and callback are pages, so over their limit they lead back to the site.
+	t.Run("TooMany", func(t *testing.T) {
+		const login, callback = "/api/v1/auth/google", "/api/v1/auth/google/callback"
+		// use sends as many requests to path as are allowed.
+		use := func(t *testing.T, app *fiber.App, path string) {
+			t.Helper()
+			for range 20 {
+				resp := testutil.Do(t, app, http.MethodGet, path, nil)
+				attest.Equal(t, resp.StatusCode, http.StatusFound)
+				attest.False(t, strings.Contains(resp.Header.Get("Location"), "signin=busy"))
+			}
+		}
+		for i, tc := range []struct{ query, want string }{
+			{"", "/?signin=busy"},
+			{"?return_to=/jobs/3", "/jobs/3?signin=busy"},
+			{"?return_to=%2F%3Fq%3Dgo%23top", "/?q=go&signin=busy#top"},
+			{"?return_to=//evil.com", "/?signin=busy"},
+			{"?return_to=https%3A%2F%2Fevil.com/", "/?signin=busy"},
+		} {
+			t.Run(fmt.Sprintf("Login/case%d", i), func(t *testing.T) {
+				app, _, _ := setupApp(t, testAppURL, okClaims, nil)
+				use(t, app, login)
+				resp := testutil.Do(t, app, http.MethodGet, login+tc.query, nil)
+				attest.Equal(t, resp.StatusCode, http.StatusFound)
+				attest.Equal(t, resp.Header.Get("Location"), testAppURL+tc.want)
+				attest.Equal(t, setCookie(resp, "oauth_state"), "")
+			})
+		}
+		t.Run("LoginOddAddress", func(t *testing.T) {
+			app, _, _ := setupApp(t, testAppURL, okClaims, nil)
+			use(t, app, "/API/v1/auth/google/")
+			resp := testutil.Do(t, app, http.MethodGet, login, nil)
+			attest.Equal(t, resp.Header.Get("Location"), testAppURL+"/?signin=busy")
+		})
+		for name, tc := range map[string]struct{ state, want string }{
+			"Callback":           {"", "/jobs/3?signin=busy"},
+			"CallbackWrongState": {"wrong", "/?signin=busy"},
+		} {
+			t.Run(name, func(t *testing.T) {
+				app, client, fx := setupApp(t, testAppURL, okClaims, nil)
+				sc, state := startLogin(t, app, "/jobs/3")
+				use(t, app, callback)
+				resp := testutil.DoAs(t, app, sc, http.MethodGet, callback+"?code=c&return_to=/jobs/9&state="+url.QueryEscape(cmp.Or(tc.state, state)), nil)
+				signInFailed(t, resp, tc.want)
+				attest.Equal(t, fx.calls, 0)
+				attest.Equal(t, client.User.Query().CountX(t.Context()), 0)
+			})
+		}
+		t.Run("CountedSeparately", func(t *testing.T) {
+			app, _, fx := setupApp(t, testAppURL, okClaims, nil)
+			sc, state := startLogin(t, app, "/jobs/3")
+			for range 19 {
+				testutil.Do(t, app, http.MethodGet, login, nil)
+			}
+			resp := testutil.DoAs(t, app, sc, http.MethodGet, callback+"?code=c&state="+url.QueryEscape(state), nil)
+			attest.Equal(t, resp.Header.Get("Location"), testAppURL+"/jobs/3")
+			attest.Equal(t, fx.calls, 1)
+		})
+	})
+
 	t.Run("SafeReturnTo", func(t *testing.T) {
 		cases := []struct{ in, want string }{
 			{"/jobs/1", "/jobs/1"},
@@ -298,6 +360,14 @@ func TestAuthHandlers(t *testing.T) {
 			{"https://evil.com", "/"},
 			{"javascript:alert(1)", "/"},
 			{"/\\evil.com", "/"},
+			{"/\x00x", "/"},
+			{"/jobs/1\r\nX: y", "/"},
+			{"/\t/evil.com", "/"},
+			{"/?q=\x7f", "/"},
+			{"/?q=\u0085", "/"},
+			{"/?q=\xff", "/"},
+			{"/?q=%00%FF", "/?q=%00%FF"}, // encoded, so safe in an address
+			{"/?q=%E8%AA%9E", "/?q=%E8%AA%9E"},
 		}
 		for i, tc := range cases {
 			t.Run(fmt.Sprintf("case%d", i), func(t *testing.T) {

@@ -19,7 +19,7 @@ const MAX_DELAY_MS = 8_000;
 const FAILED = "Carrier isn't responding. Please try again in a few minutes.";
 const ASLEEP = 'Carrier was asleep. Please try again in a minute.';
 const OFFLINE = "You're offline. Check your connection and try again.";
-const BUSY = 'Too many requests. Please try again in a few minutes.';
+export const BUSY = 'Too many requests. Please try again in a few minutes.';
 export const WAKING = 'Carrier is waking up. This can take a minute.';
 export const WRONG = 'Something went wrong. Please try again.';
 
@@ -44,7 +44,7 @@ let shown = false;
 
 const pageKey = (url: URL) => url.pathname + url.search;
 
-// SvelteKit preloads a page when its link is hovered: nobody asked for that one yet.
+// SvelteKit preloads a page when its link is pressed, which may turn out to be a swipe.
 const isPreload = (w: Wait) => !!w.page && !!current && w.page !== current;
 
 /** Whether the visitor is on, or going to, a page other than url. */

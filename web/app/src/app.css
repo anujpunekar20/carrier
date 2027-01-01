@@ -1,5 +1,39 @@
 @import 'tailwindcss';
 
+/* What a new list or page will replace. Quick loads don't show it. */
+.outdated {
+	opacity: 0.55;
+	transition: opacity 120ms ease-out 150ms;
+}
+
+.loading-bar {
+	@apply absolute inset-x-0 top-full h-0.5 overflow-hidden;
+	animation: bar-show 0s 150ms backwards;
+}
+.loading-bar::before {
+	@apply block h-full bg-blue-600;
+	content: '';
+}
+@media (prefers-reduced-motion: no-preference) {
+	.loading-bar::before {
+		width: 40%;
+		animation: bar-move 1.2s ease-in-out infinite;
+	}
+}
+@keyframes bar-show {
+	from {
+		visibility: hidden;
+	}
+}
+@keyframes bar-move {
+	from {
+		transform: translateX(-100%);
+	}
+	to {
+		transform: translateX(250%);
+	}
+}
+
 /* Scraped job descriptions: minimal prose styling (Tailwind preflight resets lists/headings). */
 .job-description {
 	@apply space-y-3 leading-relaxed;

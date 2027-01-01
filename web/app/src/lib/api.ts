@@ -20,6 +20,7 @@ const FAILED = "Carrier isn't responding. Please try again in a few minutes.";
 const ASLEEP = 'Carrier was asleep. Please try again in a minute.';
 const OFFLINE = "You're offline. Check your connection and try again.";
 const BUSY = 'Too many requests. Please try again in a few minutes.';
+export const WAKING = 'Carrier is waking up. This can take a minute.';
 export const WRONG = 'Something went wrong. Please try again.';
 
 /**
@@ -229,8 +230,10 @@ export async function wake(): Promise<void> {
 	});
 }
 
+/** Safe to repeat, so it needn't wait for as long as a silent server keeps the connection. */
 export function logout(): Promise<void> {
-	return write<void>('/auth/logout', { method: 'POST' });
+	const signal = AbortSignal.timeout(LIMIT_MS);
+	return write<void>('/auth/logout', { method: 'POST', signal });
 }
 
 export function signInHref(url: URL): string {

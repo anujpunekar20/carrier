@@ -1,0 +1,152 @@
+/* The page in app.html, shown until the app draws. Only #loading: the app's own styles apply too. */
+#loading {
+	position: fixed;
+	inset: 0;
+	overflow: auto;
+	background: oklch(98.5% 0.002 247.839);
+	color: oklch(21% 0.034 264.665);
+	font:
+		1rem/1.5 ui-sans-serif,
+		system-ui,
+		sans-serif;
+}
+
+/* Same size and place as the header in routes/+layout.svelte */
+#loading .header {
+	box-sizing: border-box;
+	display: flex;
+	align-items: center;
+	height: 63px;
+	padding: 0 1.5rem;
+	border-bottom: 1px solid oklch(92.8% 0.006 264.531);
+	background: #fff;
+	font-size: 1.25rem;
+	font-weight: 600;
+	line-height: 1.4;
+	letter-spacing: -0.025em;
+}
+
+#loading .rows,
+#loading noscript {
+	box-sizing: border-box;
+	display: grid;
+	gap: 1rem;
+	max-width: 64rem;
+	margin: 0 auto;
+	padding: 17px 1.5rem;
+}
+#loading .rows {
+	animation: loading-show 0s 300ms backwards;
+}
+#loading .rows div {
+	width: 90%;
+	height: 1rem;
+	border-radius: 0.5rem;
+	background: oklch(92.8% 0.006 264.531);
+}
+#loading .rows div:first-child {
+	width: 40%;
+	height: 2rem;
+}
+#loading .rows div:last-child {
+	width: 60%;
+}
+
+#loading img {
+	position: absolute;
+	top: 0;
+}
+
+/* For screen readers only, until the app says that the server is waking up */
+#loading [aria-live] {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: 0;
+	overflow: hidden;
+	clip-path: inset(50%);
+	animation: loading-hide 0s 20s forwards;
+}
+#loading[data-waking] [aria-live] {
+	inset: auto 1rem 1rem;
+	width: fit-content;
+	height: auto;
+	margin: 0 auto;
+	padding: 0.5rem 1rem;
+	border-radius: 0.5rem;
+	clip-path: none;
+	background: oklch(21% 0.034 264.665);
+	color: #fff;
+	font-size: 0.875rem;
+	line-height: 1.25rem;
+	animation: none;
+}
+
+/*
+ * In case the scripts never come. On slow 3G they come about 3 seconds after this page, and the
+ * app draws 4 seconds later. hooks.client.ts starts the wait again when the app starts.
+ */
+#loading [role='alert'] {
+	position: absolute;
+	inset: 63px 0 0;
+	display: flex;
+	content-visibility: visible;
+	flex-direction: column;
+	align-items: center;
+	gap: 1.25rem;
+	padding: 81px 1.5rem;
+	background: inherit;
+	text-align: center;
+	animation: loading-show 0s 20s both;
+}
+#loading[data-waking] [role='alert'] {
+	visibility: hidden;
+	animation: none;
+}
+#loading h1 {
+	margin: 0;
+	font-size: 1.125rem;
+	font-weight: 500;
+}
+#loading a {
+	padding: 0.375rem 1rem;
+	border-radius: 0.5rem;
+	background: oklch(54.6% 0.245 262.881);
+	color: #fff;
+	font-size: 0.875rem;
+	font-weight: 500;
+	line-height: 1.25rem;
+	text-decoration: none;
+}
+
+@media (scripting: none) {
+	#loading .rows,
+	#loading [aria-live],
+	#loading [role='alert'] {
+		display: none;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	#loading .rows {
+		animation:
+			loading-show 0s 300ms backwards,
+			loading-pulse 1.6s ease-in-out infinite;
+	}
+}
+
+@keyframes loading-show {
+	from {
+		visibility: hidden;
+	}
+}
+@keyframes loading-hide {
+	to {
+		visibility: hidden;
+	}
+}
+@keyframes loading-pulse {
+	50% {
+		opacity: 0.5;
+	}
+}

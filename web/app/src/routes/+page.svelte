@@ -71,7 +71,10 @@
 
 	function onChange(id: number, application?: Application, before?: Removed) {
 		changes[id] = { at: performance.now(), application };
-		setRemoved(removed.filter((a) => a.job_id !== id).concat(before ?? []));
+		// Otherwise the bar would be announced again, and its time would start again.
+		if (before || removed.some((a) => a.job_id === id)) {
+			setRemoved(removed.filter((a) => a.job_id !== id).concat(before ?? []));
+		}
 	}
 
 	// Another tab may have saved a job again, or its removal didn't work. Once a list says so, undo
@@ -116,6 +119,11 @@
 </script>
 
 <div class="flex flex-col gap-6">
+	{#if !data.user && !data.userError}
+		<p class="text-gray-700">
+			Tech jobs from many sites, in one list. Sign in to save jobs and sort them by your resume.
+		</p>
+	{/if}
 	<SearchBar value={data.params.q} onsubmit={onSearch} />
 	<FilterBar
 		company={data.params.company}

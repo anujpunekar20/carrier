@@ -24,6 +24,24 @@
 		page.state.deletedUser && (!data.user || data.user.id === page.state.deletedUser)
 	);
 
+	// Every page's title, only here: one set by a page would stay after leaving it.
+	const title = $derived.by(() => {
+		if (page.error) return 'Something went wrong · Carrier';
+		const { job } = page.data;
+		switch (page.route.id) {
+			case '/jobs/[id]':
+				return `${job ? `${job.title} at ${job.company}` : 'Job not available'} · Carrier`;
+			case '/resume':
+				return 'Resume · Carrier';
+			case '/account':
+				return 'Account · Carrier';
+			case '/[...path]':
+				return 'Page not found · Carrier';
+			default:
+				return 'Carrier · Tech jobs in one list'; // as in app.html
+		}
+	});
+
 	// Each page's code comes from the same server, and SvelteKit doesn't retry it. Get it all while
 	// the server is awake, so that only data has to wait. A new page belongs in this list.
 	onMount(() => {
@@ -80,6 +98,8 @@
 		signingIn = false;
 	}
 </script>
+
+<svelte:head><title>{title}</title></svelte:head>
 
 <svelte:document {onclickcapture} />
 

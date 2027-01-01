@@ -4,6 +4,20 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 		<meta name="text-scale" content="scale" />
+		<!-- Link previews don't run scripts, so they read these. routes/+layout.svelte changes the title. -->
+		<title>Carrier · Tech jobs in one list</title>
+		<meta
+			name="description"
+			content="Tech jobs from many sites, in one list. Sign in to save jobs and sort them by your resume."
+		/>
+		<meta property="og:title" content="Carrier · Tech jobs in one list" />
+		<meta
+			property="og:description"
+			content="Tech jobs from many sites, in one list. Sign in to save jobs and sort them by your resume."
+		/>
+		<meta property="og:site_name" content="Carrier" />
+		<meta property="og:type" content="website" />
+		<link rel="icon" href="%sveltekit.assets%/favicon.svg" type="image/svg+xml" />
 		<link rel="stylesheet" href="%sveltekit.assets%/loading.css" />
 		%sveltekit.head%
 	</head>

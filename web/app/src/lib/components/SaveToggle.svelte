@@ -87,11 +87,21 @@
 		bind:this={button}
 		onclick={toggle}
 		aria-disabled={busy}
-		class="rounded-lg border px-3 py-1 text-xs font-medium aria-disabled:opacity-50 {application
+		class="shrink-0 rounded-lg border text-xs font-medium aria-disabled:opacity-50 max-sm:grid max-sm:size-11 max-sm:place-items-center sm:px-3 sm:py-1 {application
 			? 'border-green-300 bg-green-50 text-green-700 hover:bg-green-100'
 			: 'border-gray-300 text-gray-700 hover:bg-gray-50'}"
 	>
-		{application ? 'Saved ✓' : 'Save'}
+		<span class="max-sm:sr-only">{application ? 'Saved ✓' : 'Save'}</span>
+		<!-- a bookmark: an outline, or filled with a check when saved -->
+		<svg viewBox="0 0 20 20" class="size-6 sm:hidden" aria-hidden="true" stroke-width="1.5">
+			<path
+				d="M5 2.75h10v14.5l-5-3.5-5 3.5z"
+				fill={application ? 'currentColor' : 'none'}
+				stroke="currentColor"
+				stroke-linejoin="round"
+			/>
+			{#if application}<path d="m7.5 8 1.75 1.75L12.75 6" fill="none" stroke="white" />{/if}
+		</svg>
 	</button>
 {/if}
 {#if error}

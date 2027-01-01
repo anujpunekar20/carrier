@@ -9,6 +9,9 @@ import (
 // Application is the predicate function for application builders.
 type Application func(*sql.Selector)
 
+// DailyUsage is the predicate function for dailyusage builders.
+type DailyUsage func(*sql.Selector)
+
 // Job is the predicate function for job builders.
 type Job func(*sql.Selector)
 

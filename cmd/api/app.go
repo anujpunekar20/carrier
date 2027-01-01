@@ -60,7 +60,11 @@ func newApp(cfg config.Config, client *ent.Client) *fiber.App {
 	auth.RegisterRoutes(api, authHandler)
 
 	// Without a key the API still runs; saving a resume answers 503.
-	resumeSvc := resume.NewService(client, voyage.New(cfg.VoyageAPIKey).Embed)
+	var embed voyage.EmbedFunc
+	if cfg.VoyageAPIKey != "" {
+		embed = voyage.New(cfg.VoyageAPIKey).Embed
+	}
+	resumeSvc := resume.NewService(client, embed)
 	resume.RegisterRoutes(api, resume.NewHandler(resumeSvc))
 
 	// Unknown API paths are never a page of the website. HEAD is left out: Fiber

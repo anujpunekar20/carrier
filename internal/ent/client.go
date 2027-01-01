@@ -16,6 +16,7 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/anujpunekar20/carrier/internal/ent/application"
+	"github.com/anujpunekar20/carrier/internal/ent/dailyusage"
 	"github.com/anujpunekar20/carrier/internal/ent/job"
 	"github.com/anujpunekar20/carrier/internal/ent/jobembedding"
 	"github.com/anujpunekar20/carrier/internal/ent/resume"
@@ -30,6 +31,8 @@ type Client struct {
 	Schema *migrate.Schema
 	// Application is the client for interacting with the Application builders.
 	Application *ApplicationClient
+	// DailyUsage is the client for interacting with the DailyUsage builders.
+	DailyUsage *DailyUsageClient
 	// Job is the client for interacting with the Job builders.
 	Job *JobClient
 	// JobEmbedding is the client for interacting with the JobEmbedding builders.
@@ -52,6 +55,7 @@ func NewClient(opts ...Option) *Client {
 func (c *Client) init() {
 	c.Schema = migrate.NewSchema(c.driver)
 	c.Application = NewApplicationClient(c.config)
+	c.DailyUsage = NewDailyUsageClient(c.config)
 	c.Job = NewJobClient(c.config)
 	c.JobEmbedding = NewJobEmbeddingClient(c.config)
 	c.Resume = NewResumeClient(c.config)
@@ -150,6 +154,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		ctx:          ctx,
 		config:       cfg,
 		Application:  NewApplicationClient(cfg),
+		DailyUsage:   NewDailyUsageClient(cfg),
 		Job:          NewJobClient(cfg),
 		JobEmbedding: NewJobEmbeddingClient(cfg),
 		Resume:       NewResumeClient(cfg),
@@ -175,6 +180,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		ctx:          ctx,
 		config:       cfg,
 		Application:  NewApplicationClient(cfg),
+		DailyUsage:   NewDailyUsageClient(cfg),
 		Job:          NewJobClient(cfg),
 		JobEmbedding: NewJobEmbeddingClient(cfg),
 		Resume:       NewResumeClient(cfg),
@@ -209,7 +215,7 @@ func (c *Client) Close() error {
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
-		c.Application, c.Job, c.JobEmbedding, c.Resume, c.Session, c.User,
+		c.Application, c.DailyUsage, c.Job, c.JobEmbedding, c.Resume, c.Session, c.User,
 	} {
 		n.Use(hooks...)
 	}
@@ -219,7 +225,7 @@ func (c *Client) Use(hooks ...Hook) {
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
-		c.Application, c.Job, c.JobEmbedding, c.Resume, c.Session, c.User,
+		c.Application, c.DailyUsage, c.Job, c.JobEmbedding, c.Resume, c.Session, c.User,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -230,6 +236,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 	switch m := m.(type) {
 	case *ApplicationMutation:
 		return c.Application.mutate(ctx, m)
+	case *DailyUsageMutation:
+		return c.DailyUsage.mutate(ctx, m)
 	case *JobMutation:
 		return c.Job.mutate(ctx, m)
 	case *JobEmbeddingMutation:
@@ -407,6 +415,139 @@ func (c *ApplicationClient) mutate(ctx context.Context, m *ApplicationMutation) 
 		return (&ApplicationDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Application mutation op: %q", m.Op())
+	}
+}
+
+// DailyUsageClient is a client for the DailyUsage schema.
+type DailyUsageClient struct {
+	config
+}
+
+// NewDailyUsageClient returns a client for the DailyUsage from the given config.
+func NewDailyUsageClient(c config) *DailyUsageClient {
+	return &DailyUsageClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `dailyusage.Hooks(f(g(h())))`.
+func (c *DailyUsageClient) Use(hooks ...Hook) {
+	c.hooks.DailyUsage = append(c.hooks.DailyUsage, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `dailyusage.Intercept(f(g(h())))`.
+func (c *DailyUsageClient) Intercept(interceptors ...Interceptor) {
+	c.inters.DailyUsage = append(c.inters.DailyUsage, interceptors...)
+}
+
+// Create returns a builder for creating a DailyUsage entity.
+func (c *DailyUsageClient) Create() *DailyUsageCreate {
+	mutation := newDailyUsageMutation(c.config, OpCreate)
+	return &DailyUsageCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of DailyUsage entities.
+func (c *DailyUsageClient) CreateBulk(builders ...*DailyUsageCreate) *DailyUsageCreateBulk {
+	return &DailyUsageCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *DailyUsageClient) MapCreateBulk(slice any, setFunc func(*DailyUsageCreate, int)) *DailyUsageCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &DailyUsageCreateBulk{err: fmt.Errorf("calling to DailyUsageClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*DailyUsageCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &DailyUsageCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for DailyUsage.
+func (c *DailyUsageClient) Update() *DailyUsageUpdate {
+	mutation := newDailyUsageMutation(c.config, OpUpdate)
+	return &DailyUsageUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *DailyUsageClient) UpdateOne(_m *DailyUsage) *DailyUsageUpdateOne {
+	mutation := newDailyUsageMutation(c.config, OpUpdateOne, withDailyUsage(_m))
+	return &DailyUsageUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *DailyUsageClient) UpdateOneID(id int) *DailyUsageUpdateOne {
+	mutation := newDailyUsageMutation(c.config, OpUpdateOne, withDailyUsageID(id))
+	return &DailyUsageUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for DailyUsage.
+func (c *DailyUsageClient) Delete() *DailyUsageDelete {
+	mutation := newDailyUsageMutation(c.config, OpDelete)
+	return &DailyUsageDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *DailyUsageClient) DeleteOne(_m *DailyUsage) *DailyUsageDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *DailyUsageClient) DeleteOneID(id int) *DailyUsageDeleteOne {
+	builder := c.Delete().Where(dailyusage.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &DailyUsageDeleteOne{builder}
+}
+
+// Query returns a query builder for DailyUsage.
+func (c *DailyUsageClient) Query() *DailyUsageQuery {
+	return &DailyUsageQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeDailyUsage},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a DailyUsage entity by its id.
+func (c *DailyUsageClient) Get(ctx context.Context, id int) (*DailyUsage, error) {
+	return c.Query().Where(dailyusage.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *DailyUsageClient) GetX(ctx context.Context, id int) *DailyUsage {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *DailyUsageClient) Hooks() []Hook {
+	return c.hooks.DailyUsage
+}
+
+// Interceptors returns the client interceptors.
+func (c *DailyUsageClient) Interceptors() []Interceptor {
+	return c.inters.DailyUsage
+}
+
+func (c *DailyUsageClient) mutate(ctx context.Context, m *DailyUsageMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&DailyUsageCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&DailyUsageUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&DailyUsageUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&DailyUsageDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown DailyUsage mutation op: %q", m.Op())
 	}
 }
 
@@ -1206,9 +1347,10 @@ func (c *UserClient) mutate(ctx context.Context, m *UserMutation) (Value, error)
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		Application, Job, JobEmbedding, Resume, Session, User []ent.Hook
+		Application, DailyUsage, Job, JobEmbedding, Resume, Session, User []ent.Hook
 	}
 	inters struct {
-		Application, Job, JobEmbedding, Resume, Session, User []ent.Interceptor
+		Application, DailyUsage, Job, JobEmbedding, Resume, Session,
+		User []ent.Interceptor
 	}
 )

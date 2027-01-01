@@ -36,12 +36,15 @@ var ErrEmbedding = errors.New("resume: embedding failed")
 var ErrSuperseded = errors.New("resume: superseded by a later change")
 
 type Service struct {
+	Now func() time.Time // the daily limits' clock
+
 	db    *ent.Client
-	embed voyage.EmbedFunc
+	embed voyage.EmbedFunc // nil without a Voyage key
 }
 
 func NewService(db *ent.Client, embed voyage.EmbedFunc) *Service {
 	return &Service{
+		Now:   time.Now,
 		db:    db,
 		embed: embed,
 	}
@@ -57,6 +60,8 @@ func (s *Service) Get(ctx context.Context, userID int) (*ent.Resume, error) {
 // Save trims outer whitespace, embeds the text and stores both. Unchanged text
 // is returned as is, without an embedding call. The resume is only written once
 // the embedding succeeds, so a failure keeps the previous one.
+//
+// Each embedding call counts towards the daily limits: ErrUserLimit, ErrSiteLimit.
 //
 // Every save and delete first bumps the user's resume_rev. A save whose rev is no
 // longer current when its embedding arrives writes nothing: ErrSuperseded.
@@ -86,6 +91,12 @@ func (s *Service) Save(ctx context.Context, userID int, text string) (*ent.Resum
 		return old, nil
 	}
 
+	if s.embed == nil {
+		return nil, voyage.ErrNotConfigured
+	}
+	if err := s.reserve(ctx, u); err != nil {
+		return nil, err
+	}
 	vector, err := s.embedQuery(ctx, text)
 	if err != nil {
 		return nil, err

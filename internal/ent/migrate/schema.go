@@ -45,6 +45,26 @@ var (
 			},
 		},
 	}
+	// DailyUsagesColumns holds the columns for the "daily_usages" table.
+	DailyUsagesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "day", Type: field.TypeString},
+		{Name: "key", Type: field.TypeString},
+		{Name: "count", Type: field.TypeInt},
+	}
+	// DailyUsagesTable holds the schema information for the "daily_usages" table.
+	DailyUsagesTable = &schema.Table{
+		Name:       "daily_usages",
+		Columns:    DailyUsagesColumns,
+		PrimaryKey: []*schema.Column{DailyUsagesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "dailyusage_day_key",
+				Unique:  true,
+				Columns: []*schema.Column{DailyUsagesColumns[1], DailyUsagesColumns[2]},
+			},
+		},
+	}
 	// JobsColumns holds the columns for the "jobs" table.
 	JobsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -151,6 +171,7 @@ var (
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
 		ApplicationsTable,
+		DailyUsagesTable,
 		JobsTable,
 		JobEmbeddingsTable,
 		ResumesTable,

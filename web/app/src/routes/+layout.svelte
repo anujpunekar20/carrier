@@ -3,9 +3,9 @@
 
 	import { onMount } from 'svelte';
 	import { navigating, page } from '$app/state';
-	import { invalidate, preloadCode } from '$app/navigation';
-	import { failure, goTo, logout, onWaking, signInHref, wake } from '$lib/api';
-	import { reload } from '$lib/reload';
+	import { afterNavigate, invalidate, preloadCode } from '$app/navigation';
+	import { failure, goTo, logout, onWaking, signInHref, wake, WAKING } from '$lib/api';
+	import { onArrival, reload, track, working } from '$lib/reload';
 	import Problem from '$lib/components/Problem.svelte';
 	import { signInFailed } from '../hooks.client';
 
@@ -14,10 +14,15 @@
 	let waking = $state(false);
 	let problem = $state('');
 	let signingIn = false;
+	const leaving = $derived(
+		!!navigating.to && navigating.to.url.pathname !== navigating.from?.url.pathname
+	);
 
 	// Each page's code comes from the same server, and SvelteKit doesn't retry it. Get it all while
 	// the server is awake, so that only data has to wait. A new page belongs in this list.
 	onMount(() => {
+		document.getElementById('loading')?.remove();
+
 		for (const path of ['/', '/jobs/1', '/resume']) preloadCode(path).catch(() => {});
 
 		// Later, because screen readers announce only what appears in a status area they know.
@@ -26,6 +31,7 @@
 		}
 	});
 
+	afterNavigate(onArrival);
 	$effect(() => onWaking((on) => (waking = on)));
 	$effect.pre(() => {
 		goTo(navigating.to?.url ?? page.url);
@@ -34,7 +40,7 @@
 
 	async function signOut() {
 		try {
-			await logout();
+			await track(logout());
 		} catch (e) {
 			problem = failure(e, "Couldn't sign out. Please try again.");
 			return;
@@ -43,7 +49,11 @@
 	}
 
 	/** Only the check: loading the whole page again would drop notes being typed. */
-	const checkSignIn = () => reload(() => invalidate((url) => url.pathname.endsWith('/auth/me')));
+	function checkSignIn() {
+		// The check is under way already. On the way to another page, reload() starts a new one.
+		if ($working && !navigating.to) return;
+		reload(() => invalidate((url) => url.pathname.endsWith('/auth/me')));
+	}
 
 	// Sign-in links leave the site, so a sleeping server would show the host's error page.
 	// This runs before SvelteKit sees the click, for every sign-in link on the page.
@@ -57,7 +67,7 @@
 		signingIn = true;
 		const { href } = link;
 		try {
-			await wake();
+			await track(wake());
 			location.href = href;
 		} catch (err) {
 			const { name, message } = err as Error;
@@ -71,7 +81,7 @@
 
 <div class="min-h-screen bg-gray-50">
 	<header
-		class="fixed top-0 right-0 left-0 z-10 flex items-center justify-between gap-3 border-b border-gray-200 bg-white px-6 py-4"
+		class="fixed top-0 right-0 left-0 z-10 flex min-h-[63px] items-center justify-between gap-3 border-b border-gray-200 bg-white px-6 py-4"
 	>
 		<a href="/" class="text-xl font-semibold tracking-tight text-gray-900">Carrier</a>
 		{#if data.user}
@@ -103,8 +113,11 @@
 				Sign in with Google
 			</a>
 		{/if}
+		{#if navigating.to || $working}
+			<div class="loading-bar"></div>
+		{/if}
 	</header>
-	<main class="mx-auto max-w-5xl px-6 py-8 pt-20">
+	<main class="mx-auto max-w-5xl px-6 py-8 pt-20" class:outdated={leaving} aria-busy={leaving}>
 		{#if page.data.problem}
 			<Problem problem={page.data.problem} />
 		{:else}
@@ -115,7 +128,7 @@
 	<div role="status" class="pointer-events-none fixed inset-x-4 bottom-4 z-10">
 		{#if waking || problem}
 			<p class="mx-auto w-fit rounded-lg bg-gray-900 px-4 py-2 text-sm text-white shadow-lg">
-				{waking ? 'Carrier is waking up. This can take a minute.' : problem}
+				{waking ? WAKING : problem}
 			</p>
 		{/if}
 	</div>

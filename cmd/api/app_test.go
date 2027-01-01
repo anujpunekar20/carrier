@@ -160,6 +160,9 @@ func TestNewApp(t *testing.T) {
 		html := body(t, resp)
 		assets := regexp.MustCompile(`"(/_app/immutable/[^"]+)"`).FindAllStringSubmatch(html, -1)
 		attest.True(t, len(assets) > 0, attest.Sprintf("no absolute asset links in %s", html))
+		// The loading page would wait for any stylesheet but its own.
+		attest.Equal(t, strings.Count(html, "stylesheet"), 1, attest.Sprintf("more than loading.css in %s", html))
+		attest.True(t, strings.Contains(html, `.css" rel="preload" as="style">`), attest.Sprintf("no app styles in %s", html))
 		workers, err := filepath.Glob(filepath.Join(dir, "_app", "immutable", "*", "*.mjs"))
 		attest.Ok(t, err)
 		attest.True(t, len(workers) > 0, attest.Sprintf("no .mjs worker in the build"))

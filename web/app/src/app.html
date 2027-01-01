@@ -4,9 +4,33 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="text-scale" content="scale" />
+		<link rel="stylesheet" href="%sveltekit.assets%/loading.css" />
 		%sveltekit.head%
 	</head>
 	<body data-sveltekit-preload-data="hover">
+		<!-- Shown until the app draws, when routes/+layout.svelte removes it -->
+		<div id="loading">
+			<div class="header"><span>Carrier</span></div>
+			<div class="rows" aria-hidden="true">
+				<div></div>
+				<div></div>
+				<div></div>
+				<div></div>
+				<div></div>
+			</div>
+			<p aria-live="polite">Loading…</p>
+			<!-- until-found: loading.css can't undo a plain hidden once Tailwind has loaded -->
+			<div role="alert" hidden="until-found">
+				<h1>Something went wrong. Please try again.</h1>
+				<a href="">Try again</a>
+			</div>
+			<!-- Invisible. Without an image larger than 32x32, Safari stays white until the scripts are here. -->
+			<img
+				alt=""
+				src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'/%3E"
+			/>
+			<noscript>Carrier needs JavaScript. Please turn it on and reload the page.</noscript>
+		</div>
 		<div style="display: contents">%sveltekit.body%</div>
 	</body>
 </html>

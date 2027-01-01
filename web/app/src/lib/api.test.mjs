@@ -1,5 +1,6 @@
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
 	deleteResume,
 	failure,
@@ -145,6 +146,11 @@ for (const [status, message] of [
 		await assert.rejects(saveApplication(1, {}), (e) => failure(e, 'Failed to save') === message);
 	});
 }
+
+test('the page shown before the app starts uses the same words', () => {
+	const html = readFileSync(new URL('../app.html', import.meta.url), 'utf8');
+	assert.match(html, new RegExp(`<h1>${WRONG}</h1>`));
+});
 
 test('failure: the fallback, or a sentence that says more', () => {
 	const error = (message, status) => Object.assign(new Error(message), { status });

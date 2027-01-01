@@ -1,5 +1,26 @@
 @import 'tailwindcss';
 
+/*
+ * The page reaches the edges of the screen (viewport-fit in app.html), so what people read or press
+ * has to stay clear of a phone's home bar, and of its camera when it is held sideways.
+ */
+@utility px-page {
+	padding-right: max(1.5rem, env(safe-area-inset-right));
+	padding-left: max(1.5rem, env(safe-area-inset-left));
+}
+
+/* What is taken at the bottom of the window. JobActions.svelte sets --bar, the height of its bar. */
+:root {
+	--bottom: env(safe-area-inset-bottom);
+	@variant max-lg {
+		--bottom: calc(var(--bar, 0px) + env(safe-area-inset-bottom));
+	}
+}
+/* What gets the focus must not end up under the header or the bar. */
+html:has(.job-actions) {
+	scroll-padding: 5rem 0 calc(var(--bottom) + 1rem);
+}
+
 /* What a new list or page will replace. Quick loads don't show it. */
 .outdated {
 	opacity: 0.55;
@@ -36,7 +57,7 @@
 
 /* Scraped job descriptions: minimal prose styling (Tailwind preflight resets lists/headings). */
 .job-description {
-	@apply space-y-3 leading-relaxed;
+	@apply space-y-3 leading-relaxed wrap-anywhere;
 }
 .job-description :is(h1, h2, h3, h4, h5, h6) {
 	@apply mt-4 font-semibold text-gray-800;
@@ -49,4 +70,11 @@
 }
 .job-description a {
 	@apply text-blue-600 underline;
+}
+.job-description pre {
+	@apply whitespace-pre-wrap;
+}
+/* Scrolls by itself: squeezed into the page, its words would break into single letters. */
+.job-description table {
+	@apply block overflow-x-auto wrap-normal;
 }

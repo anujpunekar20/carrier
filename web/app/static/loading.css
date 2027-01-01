@@ -17,7 +17,7 @@
 	display: flex;
 	align-items: center;
 	height: 63px;
-	padding: 0 1.5rem;
+	padding: 0 max(1.5rem, env(safe-area-inset-right)) 0 max(1.5rem, env(safe-area-inset-left));
 	border-bottom: 1px solid oklch(92.8% 0.006 264.531);
 	background: #fff;
 	font-size: 1.25rem;
@@ -33,7 +33,7 @@
 	gap: 1rem;
 	max-width: 64rem;
 	margin: 0 auto;
-	padding: 17px 1.5rem;
+	padding: 17px max(1.5rem, env(safe-area-inset-right)) 17px max(1.5rem, env(safe-area-inset-left));
 }
 #loading .rows {
 	animation: loading-show 0s 300ms backwards;
@@ -68,7 +68,7 @@
 	animation: loading-hide 0s 20s forwards;
 }
 #loading[data-waking] [aria-live] {
-	inset: auto 1rem 1rem;
+	inset: auto 1rem calc(1rem + env(safe-area-inset-bottom));
 	width: fit-content;
 	height: auto;
 	margin: 0 auto;

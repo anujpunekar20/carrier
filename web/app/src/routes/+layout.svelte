@@ -79,7 +79,7 @@
 
 <div class="min-h-screen bg-gray-50">
 	<header
-		class="fixed top-0 right-0 left-0 z-10 flex min-h-[63px] items-center justify-between gap-3 border-b border-gray-200 bg-white px-6 py-4"
+		class="fixed top-0 right-0 left-0 z-10 flex min-h-[63px] items-center justify-between gap-3 border-b border-gray-200 bg-white px-page py-4"
 	>
 		<a href="/" class="text-xl font-semibold tracking-tight text-gray-900">Carrier</a>
 		{#if data.user}
@@ -115,7 +115,7 @@
 			<div class="loading-bar"></div>
 		{/if}
 	</header>
-	<main class="mx-auto max-w-5xl px-6 py-8 pt-20" class:outdated={leaving} aria-busy={leaving}>
+	<main class="mx-auto max-w-5xl px-page py-8 pt-20" class:outdated={leaving} aria-busy={leaving}>
 		{#if page.data.problem}
 			<Problem problem={page.data.problem} />
 		{:else}
@@ -123,7 +123,10 @@
 		{/if}
 	</main>
 	<!-- always here, so that screen readers announce the text when it appears -->
-	<div role="status" class="pointer-events-none fixed inset-x-4 bottom-4 z-10">
+	<div
+		role="status"
+		class="pointer-events-none fixed inset-x-4 bottom-[calc(var(--bottom)+1rem)] z-10"
+	>
 		{#if waking || problem}
 			<p
 				id="line"

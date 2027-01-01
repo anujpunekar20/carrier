@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"strconv"
 	"time"
 
 	"github.com/anujpunekar20/carrier/internal/auth"
@@ -70,10 +71,17 @@ func (h *Handler) Delete(c fiber.Ctx) error {
 // Unexpected errors are logged under op.
 func fail(c fiber.Ctx, op string, err error) error {
 	var input InputError
+	var limit limitError
 	code, msg := fiber.StatusInternalServerError, "internal server error"
 	switch {
 	case errors.As(err, &input):
 		code, msg = fiber.StatusBadRequest, input.Error()
+	case errors.As(err, &limit):
+		c.Set(fiber.HeaderRetryAfter, strconv.Itoa(limit.retryAfter))
+		code, msg = fiber.StatusTooManyRequests, "You've reached today's limit for saving resumes. Please try again tomorrow."
+		if errors.Is(err, ErrSiteLimit) {
+			msg = "Resume matching has reached today's limit. Please try again tomorrow."
+		}
 	case errors.Is(err, voyage.ErrNotConfigured):
 		code, msg = fiber.StatusServiceUnavailable, "resume matching is not configured"
 	case errors.Is(err, ErrEmbedding):

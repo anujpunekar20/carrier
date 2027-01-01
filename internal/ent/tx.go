@@ -14,6 +14,8 @@ type Tx struct {
 	config
 	// Application is the client for interacting with the Application builders.
 	Application *ApplicationClient
+	// DailyUsage is the client for interacting with the DailyUsage builders.
+	DailyUsage *DailyUsageClient
 	// Job is the client for interacting with the Job builders.
 	Job *JobClient
 	// JobEmbedding is the client for interacting with the JobEmbedding builders.
@@ -156,6 +158,7 @@ func (tx *Tx) Client() *Client {
 
 func (tx *Tx) init() {
 	tx.Application = NewApplicationClient(tx.config)
+	tx.DailyUsage = NewDailyUsageClient(tx.config)
 	tx.Job = NewJobClient(tx.config)
 	tx.JobEmbedding = NewJobEmbeddingClient(tx.config)
 	tx.Resume = NewResumeClient(tx.config)

@@ -2,13 +2,18 @@ package resume_test
 
 import (
 	"context"
+	"errors"
+	"strconv"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	entsql "entgo.io/ent/dialect/sql"
 	"github.com/anujpunekar20/carrier/internal/ent"
+	"github.com/anujpunekar20/carrier/internal/ent/dailyusage"
 	"github.com/anujpunekar20/carrier/internal/resume"
 	"github.com/anujpunekar20/carrier/internal/testutil"
+	"github.com/anujpunekar20/carrier/internal/voyage"
 	"go.akshayshah.org/attest"
 )
 
@@ -91,6 +96,103 @@ func TestResumePostgres(t *testing.T) {
 		attest.True(t, <-blocked)
 		attest.Ok(t, <-deleted)
 		attest.Equal(t, client.Resume.Query().CountX(t.Context()), 0)
+	})
+
+	// Twenty saves at once. Before the first one of a day there are no rows to lock.
+	t.Run("LimitsHoldAtOnce", func(t *testing.T) {
+		for name, tc := range map[string]struct {
+			seeded map[string]int
+			users  int
+			calls  int64
+			limit  error
+		}{
+			"OneLeftForUser":   {map[string]int{account("0"): 14, site: 14}, 1, 1, resume.ErrUserLimit},
+			"OneLeftForSite":   {map[string]int{site: 199}, 20, 1, resume.ErrSiteLimit},
+			"FirstSavesOfUser": {nil, 1, 15, resume.ErrUserLimit},
+			"FirstSavesOfSite": {nil, 20, 20, nil},
+		} {
+			t.Run(name, func(t *testing.T) {
+				client := testutil.NewPostgres(t)
+				for key, count := range tc.seeded {
+					seed(t, client, today, key, count)
+				}
+				var calls atomic.Int64
+				svc := resume.NewService(client, func(context.Context, voyage.InputType, []string) ([][]float32, error) {
+					calls.Add(1)
+					return [][]float32{make([]float32, voyage.Dimensions)}, nil
+				})
+				svc.Now = func() time.Time { return lateToday }
+				users := make([]int, tc.users)
+				for i := range users {
+					users[i], _ = login(t, client, strconv.Itoa(i))
+				}
+
+				errs := make(chan error, 20)
+				for i := range cap(errs) {
+					go func() {
+						_, err := svc.Save(t.Context(), users[i%len(users)], strconv.Itoa(i))
+						errs <- err
+					}()
+				}
+				var refused int64
+				for range cap(errs) {
+					err := <-errs
+					if tc.limit != nil && errors.Is(err, tc.limit) {
+						refused++
+						continue
+					}
+					// Saves by one user replace each other.
+					attest.True(t, err == nil || errors.Is(err, resume.ErrSuperseded), attest.Sprint(err))
+				}
+
+				attest.Equal(t, calls.Load(), tc.calls)
+				attest.Equal(t, refused, 20-tc.calls)
+				attest.Equal(t, usage(t, client)[today+" "+site], tc.seeded[site]+int(tc.calls))
+			})
+		}
+	})
+
+	// A save that began before midnight has counted its user when the first save of
+	// the new day removes the old rows. Each must wait for the other, not for a
+	// deadlock.
+	t.Run("CleanupDuringOldSave", func(t *testing.T) {
+		client := testutil.NewPostgres(t)
+		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+		defer cancel()
+		early, _ := login(t, client, "early")
+		late, _ := login(t, client, "late")
+		seed(t, client, today, site, 1) // before the user's row, so a scan locks it first
+		seed(t, client, today, account("early"), 1)
+		embed := func(context.Context, voyage.InputType, []string) ([][]float32, error) {
+			return [][]float32{make([]float32, voyage.Dimensions)}, nil
+		}
+		oldDay, newDay := resume.NewService(client, embed), resume.NewService(client, embed)
+		oldDay.Now = func() time.Time { return lateToday }
+		newDay.Now = func() time.Time { return lateToday.Add(2 * time.Second) }
+		logged := captureLog(t)
+
+		saved, blocked := make(chan error, 1), false
+		client.DailyUsage.Use(func(next ent.Mutator) ent.Mutator {
+			return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+				day, _ := m.Field(dailyusage.FieldDay)
+				key, _ := m.Field(dailyusage.FieldKey)
+				if m.Op().Is(ent.OpCreate) && day == today && key == site {
+					go func() {
+						_, err := newDay.Save(ctx, late, "text")
+						saved <- err
+					}()
+					blocked = waitForLock(ctx, client)
+				}
+				return next.Mutate(ctx, m)
+			})
+		})
+
+		_, err := oldDay.Save(ctx, early, "text")
+
+		attest.Ok(t, err)
+		attest.True(t, blocked)
+		attest.Ok(t, <-saved)
+		attest.Equal(t, logged.String(), "")
 	})
 }
 

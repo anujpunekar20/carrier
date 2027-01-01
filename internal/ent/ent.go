@@ -13,6 +13,7 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/anujpunekar20/carrier/internal/ent/application"
+	"github.com/anujpunekar20/carrier/internal/ent/dailyusage"
 	"github.com/anujpunekar20/carrier/internal/ent/job"
 	"github.com/anujpunekar20/carrier/internal/ent/jobembedding"
 	"github.com/anujpunekar20/carrier/internal/ent/resume"
@@ -79,6 +80,7 @@ func checkColumn(t, c string) error {
 	initCheck.Do(func() {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
 			application.Table:  application.ValidColumn,
+			dailyusage.Table:   dailyusage.ValidColumn,
 			job.Table:          job.ValidColumn,
 			jobembedding.Table: jobembedding.ValidColumn,
 			resume.Table:       resume.ValidColumn,

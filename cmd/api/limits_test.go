@@ -156,6 +156,7 @@ func TestLimits(t *testing.T) {
 		attest.NotEqual(t, resp.Header.Get("Retry-After"), "")
 		attest.Equal(t, save(b).StatusCode, http.StatusServiceUnavailable)
 		attest.Equal(t, send(http.MethodGet, "/api/v1/resume", "", "Cookie", a).StatusCode, http.StatusNotFound)
+		attest.Equal(t, client.DailyUsage.Query().CountX(t.Context()), 0) // nothing reached Voyage
 	})
 	t.Run("BodySize", func(t *testing.T) {
 		client := testutil.NewClient(t)

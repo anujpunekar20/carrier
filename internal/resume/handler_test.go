@@ -58,9 +58,13 @@ func (f *fakeEmbed) embed(ctx context.Context, kind voyage.InputType, texts []st
 }
 
 func newApp(client *ent.Client, embed voyage.EmbedFunc) *fiber.App {
+	return serve(client, resume.NewService(client, embed))
+}
+
+func serve(client *ent.Client, svc *resume.Service) *fiber.App {
 	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
 	app.Use(auth.Session(auth.NewService(client)))
-	resume.RegisterRoutes(app.Group("/api/v1"), resume.NewHandler(resume.NewService(client, embed)))
+	resume.RegisterRoutes(app.Group("/api/v1"), resume.NewHandler(svc))
 	return app
 }
 
@@ -230,7 +234,7 @@ func TestResumeHandlers(t *testing.T) {
 		attest.Equal(t, f.calls, 1)
 
 		// Still 200 when no key is configured.
-		status, _ = put(t, newApp(client, voyage.New("").Embed), cookie, "same")
+		status, _ = put(t, newApp(client, nil), cookie, "same")
 		attest.Equal(t, status, http.StatusOK)
 		attest.Equal(t, stored(t, client, uid).Embedding.Slice()[0], float32(1))
 	})
@@ -276,7 +280,7 @@ func TestResumeHandlers(t *testing.T) {
 
 	t.Run("NotConfigured", func(t *testing.T) {
 		client := testutil.NewClient(t)
-		app := newApp(client, voyage.New("").Embed)
+		app := newApp(client, nil)
 		_, cookie := login(t, client, "a")
 
 		status, out := put(t, app, cookie, "text")

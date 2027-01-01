@@ -22,12 +22,15 @@ export const load: PageLoad = async ({ url, fetch, parent }) => {
 		limit: 20
 	};
 	const { senior, ...rest } = params;
+	// A tracked job must not seem lost because it is senior.
+	const hide_senior = params.status ? undefined : senior !== 'show';
+	const asked = performance.now(); // what the visitor changed later isn't in the result
 	try {
 		// Carrier never answered the check: don't make the visitor wait as long again.
 		if (userError && !userError.status) throw userError;
-		const result = await listJobs({ ...rest, hide_senior: senior !== 'show' }, fetch, url);
-		return { params, result };
+		const result = await listJobs({ ...rest, hide_senior }, fetch, url);
+		return { params, asked, result };
 	} catch (e) {
-		return { params, failed: problem(e, url) };
+		return { params, asked, failed: problem(e, url) };
 	}
 };

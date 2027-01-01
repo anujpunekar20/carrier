@@ -19,6 +19,7 @@ const MAX_DELAY_MS = 8_000;
 const FAILED = "Carrier isn't responding. Please try again in a few minutes.";
 const ASLEEP = 'Carrier was asleep. Please try again in a minute.';
 const OFFLINE = "You're offline. Check your connection and try again.";
+const SIGNED_OUT = "You're signed out. Sign in again in a new tab, then try again.";
 export const BUSY = 'Too many requests. Please try again in a few minutes.';
 export const WAKING = 'Carrier is waking up. This can take a minute.';
 export const WRONG = 'Something went wrong. Please try again.';
@@ -159,6 +160,8 @@ async function write<T>(path: string, init: RequestInit): Promise<T> {
 /** What to tell the visitor: fallback, unless the error says more. */
 export function failure(e: unknown, fallback: string): string {
 	const { status, message } = e as RequestError;
+	// A new tab, because signing in here would drop what the visitor is doing.
+	if (status === 401) return SIGNED_OUT;
 	return status && status !== 429 ? fallback : message;
 }
 

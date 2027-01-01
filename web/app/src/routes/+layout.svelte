@@ -125,7 +125,10 @@
 	<!-- always here, so that screen readers announce the text when it appears -->
 	<div role="status" class="pointer-events-none fixed inset-x-4 bottom-4 z-10">
 		{#if waking || problem}
-			<p class="mx-auto w-fit rounded-lg bg-gray-900 px-4 py-2 text-sm text-white shadow-lg">
+			<p
+				id="line"
+				class="mx-auto w-fit rounded-lg bg-gray-900 px-4 py-2 text-sm text-white shadow-lg"
+			>
 				{waking ? WAKING : problem}
 			</p>
 		{/if}

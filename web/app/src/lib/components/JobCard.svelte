@@ -1,12 +1,19 @@
 <script lang="ts">
-	import { applicationOf, type Job } from '$lib/types';
+	import type { Application, Job, Removed } from '$lib/types';
 	import SaveToggle from './SaveToggle.svelte';
 	import StatusBadge from './StatusBadge.svelte';
 
-	let { job }: { job: Job } = $props();
-
-	// svelte-ignore state_referenced_locally
-	let app = $state(applicationOf(job));
+	let {
+		job,
+		application,
+		removed,
+		onchange
+	}: {
+		job: Job;
+		application?: Application;
+		removed?: Removed;
+		onchange: (a?: Application, removed?: Removed) => void;
+	} = $props();
 
 	function formatDate(s?: string) {
 		if (!s) return null;
@@ -23,7 +30,7 @@
 >
 	<!-- wraps when a long error next to the button would push the title out -->
 	<div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-		<a href="/jobs/{job.id}" class="block min-w-0 flex-1 basis-24">
+		<a href="/jobs/{job.id}" class="block min-w-0 flex-1 basis-24 scroll-my-20">
 			<h2 class="truncate text-base font-semibold text-gray-900">{job.title}</h2>
 			<p class="mt-0.5 text-sm text-gray-500">
 				{job.company}{#if job.location}
@@ -31,10 +38,10 @@
 			</p>
 		</a>
 		<div class="flex items-center gap-2">
-			{#if app}
-				<StatusBadge status={app.status} />
+			{#if application?.status === 'saved'}
+				<StatusBadge status="saved" />
 			{/if}
-			<SaveToggle {job} application={app} onchange={(a) => (app = a)} />
+			<SaveToggle {job} {application} {removed} {onchange} />
 		</div>
 	</div>
 

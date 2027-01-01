@@ -115,7 +115,13 @@
 		<option value="contract">Contract</option>
 	</select>
 	<label class="flex items-center gap-1.5 text-sm text-gray-700">
-		<input type="checkbox" checked={f.senior !== 'show'} onchange={toggleSenior} />
-		Hide senior roles
+		<!-- f.senior keeps the visitor's choice for when the status filter is cleared -->
+		<input
+			type="checkbox"
+			checked={!f.status && f.senior !== 'show'}
+			disabled={!!f.status}
+			onchange={toggleSenior}
+		/>
+		Hide senior roles{f.status ? " (doesn't apply to your jobs)" : ''}
 	</label>
 </div>

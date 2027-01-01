@@ -19,9 +19,14 @@ const MAX_DELAY_MS = 8_000;
 const FAILED = "Carrier isn't responding. Please try again in a few minutes.";
 const ASLEEP = 'Carrier was asleep. Please try again in a minute.';
 const OFFLINE = "You're offline. Check your connection and try again.";
+const BUSY = 'Too many requests. Please try again in a few minutes.';
+export const WRONG = 'Something went wrong. Please try again.';
 
-/** Has a status if Carrier answered. Without one, the message is a sentence for the visitor. */
-type RequestError = Error & { status?: number };
+/**
+ * Has a status if Carrier answered. Without one, the message is a sentence for the visitor.
+ * Final: there was an answer, even if not Carrier's, so trying again at once won't help.
+ */
+export type RequestError = Error & { status?: number; final?: boolean };
 
 /** A GET that has no answer yet. */
 interface Wait {
@@ -41,6 +46,9 @@ const pageKey = (url: URL) => url.pathname + url.search;
 // SvelteKit preloads a page when its link is hovered: nobody asked for that one yet.
 const isPreload = (w: Wait) => !!w.page && !!current && w.page !== current;
 
+/** Whether the visitor is on, or going to, a page other than url. */
+export const isElsewhere = (url: URL) => !!current && pageKey(url) !== current;
+
 function updateLine() {
 	const on = [...waits].some((w) => w.slow && !isPreload(w));
 	if (on !== shown) showWaking((shown = on));
@@ -58,6 +66,11 @@ export function goTo(url: URL) {
 	current = pageKey(url);
 	for (const w of waits) if (isPreload(w)) w.abort.abort();
 	updateLine();
+}
+
+/** Stops every GET that has no answer yet. */
+export function stopWaiting() {
+	for (const w of waits) w.abort.abort();
 }
 
 function pause(ms: number, w: Wait): Promise<void> {
@@ -90,9 +103,10 @@ async function send<T>(fetchFn: Fetch, path: string, init: RequestInit): Promise
 	const body = await res.json().catch(() => null);
 	const ours = typeof body?.error === 'string';
 	if (!ours && [502, 503, 504].includes(res.status)) throw new Error(`host sent ${res.status}`);
-	// statusText is empty over HTTP/2
-	const message = (ours && body.error) || res.statusText || `Request failed (${res.status})`;
-	throw Object.assign(new Error(message), { status: res.status });
+	let message = res.status === 429 ? BUSY : WRONG;
+	if (ours && body.error && res.status !== 500) message = body.error;
+	const status = ours ? res.status : undefined;
+	throw Object.assign(new Error(message), { status, final: true });
 }
 
 /** The free host stops an idle server and takes up to a minute to start it, so a GET waits. */
@@ -115,10 +129,9 @@ async function get<T>(fetchFn: Fetch, path: string, page?: URL | string): Promis
 				return result;
 			} catch (e) {
 				signal.throwIfAborted();
-				if ((e as RequestError).status) {
-					answered();
-					throw e;
-				}
+				const { status, final } = e as RequestError;
+				if (status) answered();
+				if (final) throw e;
 				// a click on a preloaded link that failed loads the page again
 				if (navigator.onLine === false || isPreload(wait)) throw noAnswer(FAILED, e);
 			}
@@ -138,14 +151,14 @@ async function write<T>(path: string, init: RequestInit): Promise<T> {
 	try {
 		return await send<T>(fetch, path, init);
 	} catch (e) {
-		throw (e as RequestError).status ? e : noAnswer(ASLEEP, e);
+		throw (e as RequestError).final ? e : noAnswer(ASLEEP, e);
 	}
 }
 
-/** What to show when a write fails: fallback, unless Carrier gave no answer. */
+/** What to tell the visitor: fallback, unless the error says more. */
 export function failure(e: unknown, fallback: string): string {
 	const { status, message } = e as RequestError;
-	return status ? fallback : message;
+	return status && status !== 429 ? fallback : message;
 }
 
 export function listJobs(
@@ -202,8 +215,8 @@ export async function deleteResume(): Promise<void> {
 	await write<void>('/resume', { method: 'DELETE' }).catch(nullIf(404));
 }
 
-export function me(fetchFn: Fetch = fetch): Promise<User | null> {
-	return get<User>(fetchFn, '/auth/me').catch(nullIf(401));
+export function me(fetchFn: Fetch = fetch, page?: URL): Promise<User | null> {
+	return get<User>(fetchFn, '/auth/me', page).catch(nullIf(401));
 }
 
 /**

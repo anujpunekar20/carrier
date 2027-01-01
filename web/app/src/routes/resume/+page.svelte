@@ -2,7 +2,7 @@
 	import { onDestroy, tick } from 'svelte';
 	import { page } from '$app/state';
 	import { deleteResume, saveResume, signInHref } from '$lib/api';
-	import { extractPdfText } from '$lib/pdf';
+	import { extractPdfText, ReaderError } from '$lib/pdf';
 	import { scrub } from '$lib/scrub';
 	import type { PageData } from './$types';
 
@@ -46,9 +46,12 @@
 			const clean = scrub(raw, data.user?.name);
 			if (clean.trim()) text = clean;
 			else error = 'No text found. This may be a scanned PDF. Paste your resume instead.';
-		} catch {
+		} catch (e) {
 			if (reading !== file) return;
-			error = "Couldn't read this PDF. Paste your resume instead.";
+			error =
+				e instanceof ReaderError
+					? "Couldn't load the PDF reader. Reload the page and try again."
+					: "Couldn't read this PDF. Paste your resume instead.";
 		}
 		reading = undefined;
 	}

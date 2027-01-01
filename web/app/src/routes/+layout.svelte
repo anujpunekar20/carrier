@@ -3,8 +3,11 @@
 
 	import { onMount } from 'svelte';
 	import { navigating, page } from '$app/state';
-	import { invalidateAll, preloadCode } from '$app/navigation';
+	import { invalidate, preloadCode } from '$app/navigation';
 	import { failure, goTo, logout, onWaking, signInHref, wake } from '$lib/api';
+	import { reload } from '$lib/reload';
+	import Problem from '$lib/components/Problem.svelte';
+	import { signInFailed } from '../hooks.client';
 
 	let { children, data } = $props();
 
@@ -16,6 +19,11 @@
 	// the server is awake, so that only data has to wait. A new page belongs in this list.
 	onMount(() => {
 		for (const path of ['/', '/jobs/1', '/resume']) preloadCode(path).catch(() => {});
+
+		// Later, because screen readers announce only what appears in a status area they know.
+		if (signInFailed) {
+			setTimeout(() => (problem = "Sign-in didn't work. Please try again."), 100);
+		}
 	});
 
 	$effect(() => onWaking((on) => (waking = on)));
@@ -31,8 +39,11 @@
 			problem = failure(e, "Couldn't sign out. Please try again.");
 			return;
 		}
-		await invalidateAll();
+		await reload();
 	}
+
+	/** Only the check: loading the whole page again would drop notes being typed. */
+	const checkSignIn = () => reload(() => invalidate((url) => url.pathname.endsWith('/auth/me')));
 
 	// Sign-in links leave the site, so a sleeping server would show the host's error page.
 	// This runs before SvelteKit sees the click, for every sign-in link on the page.
@@ -74,6 +85,15 @@
 					Sign out
 				</button>
 			</div>
+		{:else if data.userError}
+			<p class="text-right text-sm text-gray-700">
+				<span role="alert">
+					{#key data.userError}Couldn't check your sign-in.{/key}
+				</span>
+				<button onclick={checkSignIn} class="font-medium text-blue-600 hover:underline">
+					Try again
+				</button>
+			</p>
 		{:else}
 			<a
 				href={signInHref(page.url)}
@@ -85,7 +105,11 @@
 		{/if}
 	</header>
 	<main class="mx-auto max-w-5xl px-6 py-8 pt-20">
-		{@render children()}
+		{#if page.data.problem}
+			<Problem problem={page.data.problem} />
+		{:else}
+			{@render children()}
+		{/if}
 	</main>
 	<!-- always here, so that screen readers announce the text when it appears -->
 	<div role="status" class="pointer-events-none fixed inset-x-4 bottom-4 z-10">

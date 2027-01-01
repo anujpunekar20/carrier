@@ -1,33 +1,33 @@
-import { error } from '@sveltejs/kit';
 import { listJobs } from '$lib/api';
+import { problem } from '$lib/problem';
 import type { ListJobsParams } from '$lib/types';
 import type { PageLoad } from './$types';
 
 export const load: PageLoad = async ({ url, fetch, parent }) => {
-	const { user } = await parent();
+	const status = (url.searchParams.get('status') ?? undefined) as ListJobsParams['status'];
+	const sort: ListJobsParams['sort'] = url.searchParams.get('sort') === 'fit' ? 'fit' : undefined;
+	// Anonymous requests with these get a 401. All others needn't wait for the sign-in check.
+	const { user, userError } = status || sort ? await parent() : { user: null };
+	const personal = !!(user || userError);
 	const params = {
 		q: url.searchParams.get('q') ?? undefined,
 		company: url.searchParams.get('company') ?? undefined,
 		region: url.searchParams.get('region') ?? undefined,
 		senior: url.searchParams.get('senior') ?? undefined, // 'show' to include senior roles
 		source: url.searchParams.get('source') ?? undefined,
-		// anonymous requests with status get a 401
-		status: (user
-			? (url.searchParams.get('status') ?? undefined)
-			: undefined) as ListJobsParams['status'],
-		// so do anonymous requests with sort=fit
-		sort: (user && url.searchParams.get('sort') === 'fit'
-			? 'fit'
-			: undefined) as ListJobsParams['sort'],
+		status: personal ? status : undefined,
+		sort: personal ? sort : undefined,
 		employment_type: url.searchParams.get('employment_type') ?? undefined,
 		page: Number(url.searchParams.get('page') ?? 1),
 		limit: 20
 	};
 	const { senior, ...rest } = params;
-	// SvelteKit answers any other kind of error by looking for a new deployment, and may then open
-	// this page even if the visitor has gone elsewhere.
-	const result = await listJobs({ ...rest, hide_senior: senior !== 'show' }, fetch, url).catch(
-		(e) => error(e.status ?? 503, e.message)
-	);
-	return { result, params };
+	try {
+		// Carrier never answered the check: don't make the visitor wait as long again.
+		if (userError && !userError.status) throw userError;
+		const result = await listJobs({ ...rest, hide_senior: senior !== 'show' }, fetch, url);
+		return { params, result };
+	} catch (e) {
+		return { params, failed: problem(e, url) };
+	}
 };

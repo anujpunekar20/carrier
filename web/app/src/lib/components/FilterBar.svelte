@@ -91,7 +91,8 @@
 			<option value={s}>{s}</option>
 		{/each}
 	</select>
-	{#if page.data.user}
+	<!-- status or sort: in use, though the sign-in check has failed since -->
+	{#if page.data.user || status || sort}
 		<select bind:value={f.status} onchange={emit} aria-label="My jobs" class={field}>
 			<option value="">All jobs</option>
 			<option value="any">Any tracked</option>

@@ -1,11 +1,14 @@
 package auth_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -110,6 +113,35 @@ func callback(t *testing.T, app *fiber.App, cookie, query string) *http.Response
 	return testutil.DoAs(t, app, cookie, http.MethodGet, "/api/v1/auth/google/callback?"+query, nil)
 }
 
+// signInFailed checks that the visitor is sent to want on the site, signed out.
+func signInFailed(t *testing.T, resp *http.Response, want string) {
+	t.Helper()
+	attest.Equal(t, resp.StatusCode, http.StatusFound)
+	attest.Equal(t, resp.Header.Get("Location"), testAppURL+want)
+	attest.Equal(t, setCookie(resp, "session"), "")
+	cleared(t, setCookie(resp, "oauth_state"))
+}
+
+// captureLog returns what is logged until the test ends.
+func captureLog(t *testing.T) *bytes.Buffer {
+	t.Helper()
+	var logged bytes.Buffer
+	flags := log.Flags()
+	log.SetOutput(&logged)
+	log.SetFlags(0)
+	t.Cleanup(func() {
+		log.SetOutput(os.Stderr)
+		log.SetFlags(flags)
+	})
+	return &logged
+}
+
+type failingMutator struct{}
+
+func (failingMutator) Mutate(context.Context, ent.Mutation) (ent.Value, error) {
+	return nil, errors.New("private text")
+}
+
 var okClaims = auth.GoogleClaims{Sub: "g1", Email: "a@x.com", Name: "A", EmailVerified: true}
 
 func TestAuthHandlers(t *testing.T) {
@@ -159,21 +191,33 @@ func TestAuthHandlers(t *testing.T) {
 			}
 		})
 
-		t.Run("StateMismatch", func(t *testing.T) {
-			app, _, fx := setupApp(t, testAppURL, okClaims, nil)
-			sc, _ := startLogin(t, app, "/")
-			resp := callback(t, app, sc, "code=c&state=wrong")
-			attest.Equal(t, resp.StatusCode, http.StatusBadRequest)
-			attest.Equal(t, setCookie(resp, "session"), "")
-			attest.Equal(t, fx.calls, 0)
-		})
+		// Someone else's address must not decide where the visitor lands, so these go to "/".
+		for name, tc := range map[string]struct{ cookie, query string }{
+			"StateMismatch":    {"", "code=c&state=wrong"},
+			"StateMissing":     {"", "code=c"},
+			"NoStateCookie":    {"other=1", "code=c&state=x"},
+			"BrokenCookie":     {"oauth_state=%zz", "code=c&state=x"},
+			"CancelledNoState": {"other=1", "error=access_denied&state=x"},
+		} {
+			t.Run(name, func(t *testing.T) {
+				app, _, fx := setupApp(t, testAppURL, okClaims, nil)
+				sc, _ := startLogin(t, app, "/jobs/3")
+				if tc.cookie != "" {
+					sc = tc.cookie
+				}
+				logged := captureLog(t)
+				signInFailed(t, callback(t, app, sc, tc.query), "/?signin=failed")
+				attest.Equal(t, fx.calls, 0)
+				attest.Equal(t, logged.String(), "google callback: state missing, wrong or expired\n")
+			})
+		}
 
-		t.Run("MissingStateCookie", func(t *testing.T) {
-			app, _, _ := setupApp(t, testAppURL, okClaims, nil)
-			_, state := startLogin(t, app, "/")
-			resp := callback(t, app, "", "code=c&state="+url.QueryEscape(state))
-			attest.Equal(t, resp.StatusCode, http.StatusBadRequest)
-			attest.Equal(t, setCookie(resp, "session"), "")
+		t.Run("OtherGoogleError", func(t *testing.T) {
+			app, _, fx := setupApp(t, testAppURL, okClaims, nil)
+			sc, state := startLogin(t, app, "/jobs/3")
+			resp := callback(t, app, sc, "error=server_error&state="+url.QueryEscape(state))
+			signInFailed(t, resp, "/jobs/3?signin=failed")
+			attest.Equal(t, fx.calls, 0)
 		})
 
 		t.Run("UserCancelled", func(t *testing.T) {
@@ -183,6 +227,7 @@ func TestAuthHandlers(t *testing.T) {
 			attest.Equal(t, resp.StatusCode, http.StatusFound)
 			attest.Equal(t, resp.Header.Get("Location"), testAppURL+"/jobs/3")
 			attest.Equal(t, setCookie(resp, "session"), "")
+			cleared(t, setCookie(resp, "oauth_state"))
 			attest.Equal(t, fx.calls, 0)
 		})
 
@@ -191,18 +236,56 @@ func TestAuthHandlers(t *testing.T) {
 			c.EmailVerified = false
 			app, client, _ := setupApp(t, testAppURL, c, nil)
 			sc, state := startLogin(t, app, "/")
-			resp := callback(t, app, sc, "code=c&state="+url.QueryEscape(state))
-			attest.Equal(t, resp.StatusCode, http.StatusForbidden)
-			attest.Equal(t, setCookie(resp, "session"), "")
+			logged := captureLog(t)
+			signInFailed(t, callback(t, app, sc, "code=c&state="+url.QueryEscape(state)), "/?signin=failed")
+			attest.Equal(t, logged.String(), "google callback: email not verified\n")
 			attest.Equal(t, client.User.Query().CountX(t.Context()), 0)
 		})
 
 		t.Run("ExchangeError", func(t *testing.T) {
-			app, _, _ := setupApp(t, testAppURL, auth.GoogleClaims{}, errors.New("boom"))
-			sc, state := startLogin(t, app, "/")
-			resp := callback(t, app, sc, "code=c&state="+url.QueryEscape(state))
-			attest.Equal(t, resp.StatusCode, http.StatusBadRequest)
-			attest.Equal(t, setCookie(resp, "session"), "")
+			for i, tc := range []struct{ from, want string }{
+				{"/", "/?signin=failed"},
+				{"/jobs/3", "/jobs/3?signin=failed"},
+				{"/?q=a%20b&page=2", "/?q=a%20b&page=2&signin=failed"},
+				{"/jobs/3#notes", "/jobs/3?signin=failed#notes"},
+				{"/?q=c%23#top?x", "/?q=c%23&signin=failed#top?x"},
+				{"//evil.com/?q=go", "/?signin=failed"},
+				{"/?signin=failed", "/?signin=failed&signin=failed"}, // the site removes both
+				{"/?q=100%&status=x", "/?q=100%&status=x&signin=failed"},
+			} {
+				t.Run(fmt.Sprintf("case%d", i), func(t *testing.T) {
+					app, _, _ := setupApp(t, testAppURL, auth.GoogleClaims{}, errors.New("boom"))
+					sc, state := startLogin(t, app, tc.from)
+					signInFailed(t, callback(t, app, sc, "code=c&state="+url.QueryEscape(state)), tc.want)
+				})
+			}
+		})
+
+		t.Run("DatabaseError", func(t *testing.T) {
+			for name, fail := range map[string]func(*ent.Client){
+				"User": func(c *ent.Client) {
+					c.User.Use(func(ent.Mutator) ent.Mutator { return failingMutator{} })
+				},
+				"Session": func(c *ent.Client) {
+					c.Session.Use(func(ent.Mutator) ent.Mutator { return failingMutator{} })
+				},
+				// With an old session cookie the middleware would ask the database first.
+				"OldSession": func(c *ent.Client) { _ = c.Close() },
+			} {
+				t.Run(name, func(t *testing.T) {
+					app, client, _ := setupApp(t, testAppURL, okClaims, nil)
+					_, session := login(t, client, "old")
+					sc, state := startLogin(t, app, "/jobs/3")
+					fail(client)
+
+					logged := captureLog(t)
+					resp := callback(t, app, sc+"; "+session, "code=c&state="+url.QueryEscape(state))
+
+					signInFailed(t, resp, "/jobs/3?signin=failed")
+					attest.True(t, strings.Contains(logged.String(), "sign in: "))
+					attest.False(t, strings.Contains(logged.String(), "private"))
+				})
+			}
 		})
 	})
 

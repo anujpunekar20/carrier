@@ -168,21 +168,38 @@ func (s *Service) CreateJob(ctx context.Context, input CreateJobInput) (*ent.Job
 	return s.jobCreate(input).Save(ctx)
 }
 
-// UpsertScrapedJob inserts a job, or refreshes the scraped columns of the
-// existing row with the same URL. User-owned data lives in Application rows, which are never
-// touched, so re-scraping can't wipe someone's tracking data.
-// Returns created=true when the row is new.
-func (s *Service) UpsertScrapedJob(ctx context.Context, input CreateJobInput) (created bool, err error) {
-	// ponytail: Exist + upsert is 2 queries/job; fine for a few hundred jobs per run.
-	// Postgres' RETURNING (xmax = 0) can tell insert vs update in one query if this gets hot.
-	exists, err := s.db.Job.Query().
-		Where(job.URL(input.URL)).
-		Exist(ctx)
-	if err != nil {
-		return false, err
+// UpsertScrapedJobs inserts jobs, or refreshes the scraped columns of the existing
+// rows with the same URLs. One statement saves them all, or none on an error. If a
+// URL comes twice, the last one counts. User-owned data lives in Application rows,
+// which are never touched, so re-scraping can't wipe someone's tracking data.
+// It returns how many rows are new.
+func (s *Service) UpsertScrapedJobs(ctx context.Context, inputs []CreateJobInput) (created int, err error) {
+	if len(inputs) == 0 {
+		return 0, nil
+	}
+	urls := make([]string, 0, len(inputs))
+	rows := make([]*ent.JobCreate, 0, len(inputs))
+	// Postgres can't update a row twice in one statement.
+	index := make(map[string]int, len(inputs))
+	for i := range inputs {
+		url, row := inputs[i].URL, s.jobCreate(inputs[i])
+		if first, ok := index[url]; ok {
+			rows[first] = row
+			continue
+		}
+		index[url] = len(rows)
+		urls = append(urls, url)
+		rows = append(rows, row)
 	}
 
-	if err := s.jobCreate(input).
+	known, err := s.db.Job.Query().
+		Where(job.URLIn(urls...)).
+		Count(ctx)
+	if err != nil {
+		return 0, err
+	}
+
+	if err := s.db.Job.CreateBulk(rows...).
 		OnConflictColumns(job.FieldURL).
 		Update(func(u *ent.JobUpsert) {
 			u.UpdateTitle()
@@ -199,9 +216,9 @@ func (s *Service) UpsertScrapedJob(ctx context.Context, input CreateJobInput) (c
 			u.UpdateSenior()
 		}).
 		Exec(ctx); err != nil {
-		return false, err
+		return 0, err
 	}
-	return !exists, nil
+	return len(rows) - known, nil
 }
 
 func (s *Service) jobCreate(input CreateJobInput) *ent.JobCreate {

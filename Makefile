@@ -20,7 +20,7 @@ test-pg:
 	@name=carrier-test-pg-$$$$; \
 	trap 'docker rm -f $$name >/dev/null 2>&1' EXIT; \
 	trap 'exit 130' HUP INT TERM; \
-	docker run -d --rm --name $$name -e POSTGRES_PASSWORD=password -p 127.0.0.1:55432:5432 pgvector/pgvector:pg17 >/dev/null || exit 1; \
+	docker run -d --rm --name $$name -e POSTGRES_PASSWORD=password -p 127.0.0.1:55432:5432 pgvector/pgvector:pg18 >/dev/null || exit 1; \
 	tries=0; \
 	until docker exec $$name pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; do \
 		tries=$$((tries + 1)); \
@@ -60,6 +60,7 @@ dev:
 	cd web/app && npm run dev
 
 ## backup: save the production database to backups/, without sign-in sessions
+# pg_dump must be at least as new as the database: Neon runs Postgres 18.
 # The container reads .env.production itself, so no value shows in `ps` or `docker
 # inspect`. Each value is used exactly as written, minus one pair of quotes around it.
 # The dump leaves the container only once it is complete.
@@ -77,7 +78,7 @@ backup:
 		--mount type=bind,src="$(CA_FILE)",dst=/ca.pem,readonly \
 		--mount type=bind,src="$(CURDIR)/$$tmp",dst=/dump \
 		-e SSL_CERT_FILE=/ca.pem -e PGSSLROOTCERT=system -e PGSSLMODE=verify-full \
-		pgvector/pgvector:pg17 bash -c ' \
+		pgvector/pgvector:pg18 bash -c ' \
 			get() { sed -n "s/^$$1=//p" /settings | tail -n 1 | tr -d "\r" | sed -E "s/^([\"\x27])(.*)\1$$/\2/"; }; \
 			export PGHOST="$$(get DB_HOST)" PGPORT="$$(get DB_PORT)" PGDATABASE="$$(get DB_NAME)"; \
 			export PGUSER="$$(get DB_USER)" PGPASSWORD="$$(get DB_PASSWORD)"; \
@@ -101,8 +102,8 @@ backup-check:
 	name=carrier-backup-check-$$$$; \
 	trap 'docker kill $$name >/dev/null 2>&1' EXIT; \
 	trap 'exit 130' HUP INT TERM; \
-	docker run -d --rm --name $$name --network none --tmpfs /var/lib/postgresql/data \
-		-e POSTGRES_PASSWORD=password pgvector/pgvector:pg17 >/dev/null || exit 1; \
+	docker run -d --rm --name $$name --network none --tmpfs /var/lib/postgresql \
+		-e POSTGRES_PASSWORD=password pgvector/pgvector:pg18 >/dev/null || exit 1; \
 	tries=0; \
 	until docker exec $$name pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; do \
 		tries=$$((tries + 1)); \

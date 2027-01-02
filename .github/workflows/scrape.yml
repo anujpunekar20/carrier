@@ -1,5 +1,6 @@
 name: Scrape
 
+# Started by hand: Actions, Scrape, Run workflow.
 on:
   workflow_dispatch:
 
